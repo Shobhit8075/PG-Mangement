@@ -1,0 +1,870 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { AdminContext } from "./adminStore";
+import { superAdminApi } from "../services/api";
+import {
+  initialNotifications,
+  initialOwners,
+  initialPayments,
+  initialPgs,
+  initialPlans,
+  initialSettings,
+  initialStaff,
+  initialSubscriptions,
+} from "../data/mockData";
+
+const STORAGE_KEY = "stayease_super_admin_state_v1";
+const TOKEN_KEY = "stayease_admin_token";
+
+const loadStoredState = () => {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+};
+
+export const AdminProvider = ({ children }) => {
+  const stored = useMemo(() => loadStoredState(), []);
+
+  const [isAuthenticated, setIsAuthenticated] = useState(() =>
+    Boolean(localStorage.getItem(TOKEN_KEY) || stored?.isAuthenticated)
+  );
+  const [apiConnected, setApiConnected] = useState(false);
+  const [owners, setOwners] = useState(stored?.owners ?? initialOwners);
+  const [pgs, setPgs] = useState(stored?.pgs ?? initialPgs);
+  const [plans, setPlans] = useState(stored?.plans ?? initialPlans);
+  const [subscriptions, setSubscriptions] = useState(
+    stored?.subscriptions ?? initialSubscriptions
+  );
+  const [payments, setPayments] = useState(stored?.payments ?? initialPayments);
+  const [staff, setStaff] = useState(stored?.staff ?? initialStaff);
+  const [notifications, setNotifications] = useState(
+    stored?.notifications ?? initialNotifications
+  );
+  const [settings, setSettings] = useState(stored?.settings ?? initialSettings);
+  const [toasts, setToasts] = useState([]);
+
+  const addToast = useCallback((message, type = "success") => {
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    setToasts((prev) => [...prev, { id, message, type }]);
+    setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 3400);
+  }, []);
+
+  const dismissToast = useCallback((id) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  const hydrateFromPayload = useCallback((data) => {
+    if (!data) return;
+    if (Array.isArray(data.owners)) setOwners(data.owners);
+    if (Array.isArray(data.pgs)) setPgs(data.pgs);
+    if (Array.isArray(data.plans)) setPlans(data.plans);
+    if (Array.isArray(data.subscriptions)) setSubscriptions(data.subscriptions);
+    if (Array.isArray(data.payments)) setPayments(data.payments);
+    if (Array.isArray(data.staff)) setStaff(data.staff);
+    if (Array.isArray(data.notifications)) setNotifications(data.notifications);
+    if (data.settings && Object.keys(data.settings).length > 0) {
+      setSettings((prev) => ({ ...prev, ...data.settings }));
+    }
+  }, []);
+
+  const syncWithBackend = useCallback(async () => {
+    const token = localStorage.getItem(TOKEN_KEY);
+    if (!token || token === "demo-super-admin-token") {
+      setApiConnected(false);
+      return;
+    }
+    try {
+      const res = await superAdminApi.getDashboardSummary();
+      if (res.data?.success && res.data?.data) {
+        hydrateFromPayload(res.data.data);
+        setApiConnected(true);
+      }
+    } catch (err) {
+      if (err.response?.status === 401) {
+        localStorage.removeItem(TOKEN_KEY);
+        setIsAuthenticated(false);
+        setApiConnected(false);
+      } else {
+        setApiConnected(false);
+      }
+    }
+  }, [hydrateFromPayload]);
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      const timer = setTimeout(() => {
+        syncWithBackend();
+      }, 0);
+      return () => clearTimeout(timer);
+    }
+    return undefined;
+  }, [isAuthenticated, syncWithBackend]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({
+          isAuthenticated,
+          owners,
+          pgs,
+          plans,
+          subscriptions,
+          payments,
+          staff,
+          notifications,
+          settings,
+        })
+      );
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [
+    isAuthenticated,
+    owners,
+    pgs,
+    plans,
+    subscriptions,
+    payments,
+    staff,
+    notifications,
+    settings,
+  ]);
+
+  // Auth actions
+  const login = useCallback(
+    async (email, password) => {
+      if (!email?.trim() || !password?.trim()) {
+        addToast("Please enter both email and password", "error");
+        return false;
+      }
+      try {
+        const res = await superAdminApi.login({ email, password });
+        if (res.data?.token) {
+          localStorage.setItem(TOKEN_KEY, res.data.token);
+          setIsAuthenticated(true);
+          setApiConnected(true);
+          addToast("Signed in to StayEase Super Admin", "success");
+          return true;
+        }
+      } catch (err) {
+        if (err.response?.status === 401 || err.response?.status === 403) {
+          addToast(
+            err.response.data?.message || "Invalid credentials",
+            "error"
+          );
+          return false;
+        }
+        // Network offline fallback to local demo mode
+        localStorage.setItem(TOKEN_KEY, "demo-super-admin-token");
+        setIsAuthenticated(true);
+        setApiConnected(false);
+        addToast("Backend unreachable — entered offline demo mode", "info");
+        return true;
+      }
+      return false;
+    },
+    [addToast]
+  );
+
+  const logout = useCallback(() => {
+    setIsAuthenticated(false);
+    setApiConnected(false);
+    localStorage.removeItem(TOKEN_KEY);
+    addToast("Signed out of Super Admin", "info");
+  }, [addToast]);
+
+  // Owners CRUD
+  const addOwner = useCallback(
+    async (data) => {
+      try {
+        if (apiConnected) {
+          const res = await superAdminApi.createOwner(data);
+          if (res.data?.data) {
+            setOwners((prev) => [res.data.data, ...prev]);
+            addToast(`Owner "${res.data.data.name}" added`);
+            return res.data.data;
+          }
+        }
+      } catch (err) {
+        addToast(err.response?.data?.message || "Failed to create owner", "error");
+        return null;
+      }
+
+      const selectedPlan = plans.find((p) => p.id === data.planId) || plans[0];
+      const newOwner = {
+        id: `OWN-${Math.floor(100 + Math.random() * 900)}`,
+        name: data.name.trim(),
+        email: data.email.trim(),
+        phone: data.phone.trim(),
+        city: data.city.trim(),
+        pgCount: Number(data.pgCount) || 0,
+        planId: selectedPlan.id,
+        planName: selectedPlan.name,
+        monthlySpend: selectedPlan.monthlyPrice,
+        kycStatus: data.status === "Active" ? "Verified" : "Pending",
+        status: data.status || "Pending",
+        joinedAt: new Date().toISOString().slice(0, 10),
+        gstin: data.gstin || "",
+        notes: data.notes || "",
+      };
+      setOwners((prev) => [newOwner, ...prev]);
+      addToast(`Owner "${newOwner.name}" added`);
+      return newOwner;
+    },
+    [apiConnected, plans, addToast]
+  );
+
+  const updateOwner = useCallback(
+    async (id, patch) => {
+      try {
+        if (apiConnected) {
+          const res = await superAdminApi.updateOwner(id, patch);
+          if (res.data?.data) {
+            setOwners((prev) =>
+              prev.map((o) => (o.id === id ? res.data.data : o))
+            );
+            addToast("Owner profile updated");
+            return;
+          }
+        }
+      } catch (err) {
+        addToast(err.response?.data?.message || "Failed to update owner", "error");
+        return;
+      }
+
+      setOwners((prev) =>
+        prev.map((o) => {
+          if (o.id !== id) return o;
+          const next = { ...o, ...patch };
+          if (patch.planId) {
+            const plan = plans.find((p) => p.id === patch.planId);
+            if (plan) {
+              next.planName = plan.name;
+              next.monthlySpend = plan.monthlyPrice;
+            }
+          }
+          return next;
+        })
+      );
+      addToast("Owner profile updated");
+    },
+    [apiConnected, plans, addToast]
+  );
+
+  const setOwnerStatus = useCallback(
+    async (id, status) => {
+      const kycStatus =
+        status === "Active" ? "Verified" : status === "Pending" ? "Pending" : undefined;
+
+      try {
+        if (apiConnected) {
+          const res = await superAdminApi.updateOwner(id, {
+            status,
+            ...(kycStatus ? { kycStatus } : {}),
+          });
+          if (res.data?.data) {
+            setOwners((prev) =>
+              prev.map((o) => (o.id === id ? res.data.data : o))
+            );
+            addToast(`Owner status set to ${status}`);
+            return;
+          }
+        }
+      } catch (err) {
+        addToast(err.response?.data?.message || "Status update failed", "error");
+        return;
+      }
+
+      setOwners((prev) =>
+        prev.map((o) =>
+          o.id === id
+            ? {
+                ...o,
+                status,
+                kycStatus: kycStatus || o.kycStatus,
+              }
+            : o
+        )
+      );
+      addToast(`Owner status set to ${status}`);
+    },
+    [apiConnected, addToast]
+  );
+
+  const deleteOwner = useCallback(
+    async (id) => {
+      try {
+        if (apiConnected) {
+          await superAdminApi.deleteOwner(id);
+        }
+      } catch (err) {
+        addToast(err.response?.data?.message || "Delete failed", "error");
+        return;
+      }
+      setOwners((prev) => prev.filter((o) => o.id !== id));
+      addToast("Owner removed", "info");
+    },
+    [apiConnected, addToast]
+  );
+
+  // PG Management CRUD
+  const addPg = useCallback(
+    async (data) => {
+      try {
+        if (apiConnected) {
+          const res = await superAdminApi.createPg(data);
+          if (res.data?.data) {
+            setPgs((prev) => [res.data.data, ...prev]);
+            setOwners((prev) =>
+              prev.map((o) =>
+                o.id === res.data.data.ownerId
+                  ? { ...o, pgCount: (o.pgCount || 0) + 1 }
+                  : o
+              )
+            );
+            addToast(`PG "${res.data.data.name}" added`);
+            return res.data.data;
+          }
+        }
+      } catch (err) {
+        addToast(err.response?.data?.message || "Failed to add PG", "error");
+        return null;
+      }
+
+      const owner = owners.find((o) => o.id === data.ownerId);
+      const newPg = {
+        id: `PG-${Math.floor(200 + Math.random() * 799)}`,
+        name: data.name.trim(),
+        ownerId: owner ? owner.id : data.ownerId || "OWN-101",
+        ownerName: owner ? owner.name : data.ownerName || "Unknown Owner",
+        city: data.city.trim(),
+        area: data.area.trim(),
+        type: data.type || "Co-living",
+        totalBeds: Number(data.totalBeds) || 40,
+        occupiedBeds: Number(data.occupiedBeds) || 0,
+        minRent: Number(data.minRent) || 7000,
+        maxRent: Number(data.maxRent) || 12000,
+        amenities:
+          Array.isArray(data.amenities) && data.amenities.length > 0
+            ? data.amenities
+            : ["Wi-Fi", "CCTV", "Meals"],
+        status: data.status || "Pending Review",
+        rating: 4.5,
+        createdAt: new Date().toISOString().slice(0, 10),
+      };
+      setPgs((prev) => [newPg, ...prev]);
+      if (owner) {
+        setOwners((prev) =>
+          prev.map((o) =>
+            o.id === owner.id ? { ...o, pgCount: (o.pgCount || 0) + 1 } : o
+          )
+        );
+      }
+      addToast(`PG "${newPg.name}" added`);
+      return newPg;
+    },
+    [apiConnected, owners, addToast]
+  );
+
+  const updatePg = useCallback(
+    async (id, patch) => {
+      try {
+        if (apiConnected) {
+          const res = await superAdminApi.updatePg(id, patch);
+          if (res.data?.data) {
+            setPgs((prev) =>
+              prev.map((pg) => (pg.id === id ? res.data.data : pg))
+            );
+            addToast("PG property updated");
+            return;
+          }
+        }
+      } catch (err) {
+        addToast(err.response?.data?.message || "Failed to update PG", "error");
+        return;
+      }
+
+      setPgs((prev) =>
+        prev.map((pg) => (pg.id === id ? { ...pg, ...patch } : pg))
+      );
+      addToast("PG property updated");
+    },
+    [apiConnected, addToast]
+  );
+
+  const setPgStatus = useCallback(
+    async (id, status) => {
+      try {
+        if (apiConnected) {
+          const res = await superAdminApi.updatePg(id, { status });
+          if (res.data?.data) {
+            setPgs((prev) =>
+              prev.map((pg) => (pg.id === id ? res.data.data : pg))
+            );
+            addToast(`PG property marked as ${status}`);
+            return;
+          }
+        }
+      } catch (err) {
+        addToast(err.response?.data?.message || "Failed to update PG status", "error");
+        return;
+      }
+
+      setPgs((prev) =>
+        prev.map((pg) => (pg.id === id ? { ...pg, status } : pg))
+      );
+      addToast(`PG property marked as ${status}`);
+    },
+    [apiConnected, addToast]
+  );
+
+  const deletePg = useCallback(
+    async (id) => {
+      try {
+        if (apiConnected) {
+          await superAdminApi.deletePg(id);
+        }
+      } catch (err) {
+        addToast(err.response?.data?.message || "Failed to delete PG", "error");
+        return;
+      }
+      setPgs((prev) => prev.filter((pg) => pg.id !== id));
+      addToast("PG property deleted", "info");
+    },
+    [apiConnected, addToast]
+  );
+
+  // Plans CRUD
+  const savePlan = useCallback(
+    async (planData) => {
+      try {
+        if (apiConnected) {
+          const res = planData.id
+            ? await superAdminApi.updatePlan(planData.id, planData)
+            : await superAdminApi.createPlan(planData);
+          if (res.data?.data) {
+            if (planData.id) {
+              setPlans((prev) =>
+                prev.map((p) => (p.id === planData.id ? res.data.data : p))
+              );
+              addToast(`Plan "${res.data.data.name}" updated`);
+            } else {
+              setPlans((prev) => [...prev, res.data.data]);
+              addToast(`Plan "${res.data.data.name}" created`);
+            }
+            return;
+          }
+        }
+      } catch (err) {
+        addToast(err.response?.data?.message || "Failed to save plan", "error");
+        return;
+      }
+
+      if (planData.id) {
+        setPlans((prev) =>
+          prev.map((p) => (p.id === planData.id ? { ...p, ...planData } : p))
+        );
+        addToast(`Plan "${planData.name}" updated`);
+      } else {
+        const newPlan = {
+          ...planData,
+          id: `PLAN-${Math.random().toString(36).slice(2, 6).toUpperCase()}`,
+          active: true,
+        };
+        setPlans((prev) => [...prev, newPlan]);
+        addToast(`Plan "${newPlan.name}" created`);
+      }
+    },
+    [apiConnected, addToast]
+  );
+
+  const togglePlanActive = useCallback(
+    async (id) => {
+      const target = plans.find((p) => p.id === id);
+      if (!target) return;
+      const nextActive = !target.active;
+
+      try {
+        if (apiConnected) {
+          const res = await superAdminApi.updatePlan(id, { active: nextActive });
+          if (res.data?.data) {
+            setPlans((prev) =>
+              prev.map((p) => (p.id === id ? res.data.data : p))
+            );
+            addToast("Plan availability updated");
+            return;
+          }
+        }
+      } catch (err) {
+        addToast(err.response?.data?.message || "Failed to update plan", "error");
+        return;
+      }
+
+      setPlans((prev) =>
+        prev.map((p) => (p.id === id ? { ...p, active: nextActive } : p))
+      );
+      addToast("Plan availability updated");
+    },
+    [apiConnected, plans, addToast]
+  );
+
+  // Subscriptions actions
+  const assignSubscription = useCallback(
+    async (data) => {
+      try {
+        if (apiConnected) {
+          const res = await superAdminApi.createSubscription(data);
+          if (res.data?.data) {
+            setSubscriptions((prev) => [res.data.data, ...prev]);
+            const plan = plans.find((p) => p.id === data.planId);
+            if (plan) {
+              setOwners((prev) =>
+                prev.map((o) =>
+                  o.id === data.ownerId
+                    ? {
+                        ...o,
+                        planId: plan.id,
+                        planName: plan.name,
+                        monthlySpend: plan.monthlyPrice,
+                      }
+                    : o
+                )
+              );
+            }
+            addToast(`Assigned ${res.data.data.planName} to ${res.data.data.ownerName}`);
+            return;
+          }
+        }
+      } catch (err) {
+        addToast(
+          err.response?.data?.message || "Failed to assign subscription",
+          "error"
+        );
+        return;
+      }
+
+      const owner = owners.find((o) => o.id === data.ownerId);
+      const plan = plans.find((p) => p.id === data.planId);
+      if (!owner || !plan) return;
+      const amount =
+        data.cycle === "Yearly" ? plan.yearlyPrice : plan.monthlyPrice;
+      const start = new Date();
+      const renewal = new Date(start);
+      renewal.setMonth(renewal.getMonth() + (data.cycle === "Yearly" ? 12 : 1));
+
+      const newSub = {
+        id: `SUB-${Math.floor(300 + Math.random() * 699)}`,
+        ownerId: owner.id,
+        ownerName: owner.name,
+        ownerEmail: owner.email,
+        planId: plan.id,
+        planName: plan.name,
+        cycle: data.cycle,
+        amount,
+        status: data.status || "Active",
+        startDate: start.toISOString().slice(0, 10),
+        renewalDate: renewal.toISOString().slice(0, 10),
+        autoRenew: Boolean(data.autoRenew),
+      };
+      setSubscriptions((prev) => [newSub, ...prev]);
+      setOwners((prev) =>
+        prev.map((o) =>
+          o.id === owner.id
+            ? {
+                ...o,
+                planId: plan.id,
+                planName: plan.name,
+                monthlySpend: plan.monthlyPrice,
+              }
+            : o
+        )
+      );
+      addToast(`Assigned ${plan.name} to ${owner.name}`);
+    },
+    [apiConnected, owners, plans, addToast]
+  );
+
+  const updateSubscription = useCallback(
+    async (id, patch) => {
+      try {
+        if (apiConnected) {
+          const res = await superAdminApi.updateSubscription(id, patch);
+          if (res.data?.data) {
+            setSubscriptions((prev) =>
+              prev.map((s) => (s.id === id ? res.data.data : s))
+            );
+            addToast("Subscription updated");
+            return;
+          }
+        }
+      } catch (err) {
+        addToast(
+          err.response?.data?.message || "Failed to update subscription",
+          "error"
+        );
+        return;
+      }
+
+      setSubscriptions((prev) =>
+        prev.map((s) => (s.id === id ? { ...s, ...patch } : s))
+      );
+      addToast("Subscription updated");
+    },
+    [apiConnected, addToast]
+  );
+
+  // Payments actions
+  const recordPayment = useCallback(
+    async (data) => {
+      try {
+        if (apiConnected) {
+          const res = await superAdminApi.createPayment(data);
+          if (res.data?.data) {
+            setPayments((prev) => [res.data.data, ...prev]);
+            addToast(`Payment ${res.data.data.invoiceNo} recorded`);
+            return res.data.data;
+          }
+        }
+      } catch (err) {
+        addToast(err.response?.data?.message || "Failed to record payment", "error");
+        return null;
+      }
+
+      const owner = owners.find((o) => o.id === data.ownerId);
+      const amount = Number(data.amount) || 0;
+      const gstAmount = Math.round((amount * settings.gstRate) / 100);
+      const newPayment = {
+        id: `PAY-${Math.floor(9100 + Math.random() * 899)}`,
+        invoiceNo: `INV-2026-${Math.floor(100 + Math.random() * 899)}`,
+        ownerId: owner?.id || "OWN-101",
+        ownerName: owner?.name || data.ownerName || "Owner",
+        pgName: data.pgName || "Platform Billing",
+        type: data.type || "Subscription",
+        method: data.method || "Razorpay UPI",
+        amount,
+        gstAmount,
+        status: data.status || "Paid",
+        date: data.date || new Date().toISOString().slice(0, 10),
+      };
+      setPayments((prev) => [newPayment, ...prev]);
+      addToast(`Payment ${newPayment.invoiceNo} recorded`);
+      return newPayment;
+    },
+    [apiConnected, owners, settings.gstRate, addToast]
+  );
+
+  const updatePaymentStatus = useCallback(
+    async (id, status) => {
+      try {
+        if (apiConnected) {
+          const res = await superAdminApi.updatePayment(id, { status });
+          if (res.data?.data) {
+            setPayments((prev) =>
+              prev.map((p) => (p.id === id ? res.data.data : p))
+            );
+            addToast(`Payment status updated to ${status}`);
+            return;
+          }
+        }
+      } catch (err) {
+        addToast(
+          err.response?.data?.message || "Failed to update payment",
+          "error"
+        );
+        return;
+      }
+
+      setPayments((prev) =>
+        prev.map((p) => (p.id === id ? { ...p, status } : p))
+      );
+      addToast(`Payment status updated to ${status}`);
+    },
+    [apiConnected, addToast]
+  );
+
+  // Staff CRUD
+  const addStaffMember = useCallback(
+    async (member) => {
+      try {
+        if (apiConnected) {
+          const res = await superAdminApi.createStaff(member);
+          if (res.data?.data) {
+            setStaff((prev) => [res.data.data, ...prev]);
+            addToast(`Invited ${res.data.data.name} as ${res.data.data.role}`);
+            return;
+          }
+        }
+      } catch (err) {
+        addToast(err.response?.data?.message || "Failed to invite staff", "error");
+        return;
+      }
+
+      const newMember = {
+        id: `STF-${Math.floor(10 + Math.random() * 89)}`,
+        name: member.name.trim(),
+        email: member.email.trim(),
+        phone: member.phone.trim(),
+        role: member.role,
+        department: member.department,
+        status: "Active",
+        lastActive: "Invited just now",
+      };
+      setStaff((prev) => [newMember, ...prev]);
+      addToast(`Invited ${newMember.name} as ${newMember.role}`);
+    },
+    [apiConnected, addToast]
+  );
+
+  const updateStaffMember = useCallback(
+    async (id, patch) => {
+      try {
+        if (apiConnected) {
+          const res = await superAdminApi.updateStaff(id, patch);
+          if (res.data?.data) {
+            setStaff((prev) =>
+              prev.map((m) => (m.id === id ? res.data.data : m))
+            );
+            addToast("Team member updated");
+            return;
+          }
+        }
+      } catch (err) {
+        addToast(err.response?.data?.message || "Failed to update staff", "error");
+        return;
+      }
+
+      setStaff((prev) =>
+        prev.map((m) => (m.id === id ? { ...m, ...patch } : m))
+      );
+      addToast("Team member updated");
+    },
+    [apiConnected, addToast]
+  );
+
+  // Notifications
+  const markNotificationRead = useCallback(
+    async (id) => {
+      try {
+        if (apiConnected) {
+          await superAdminApi.markNotificationRead(id);
+        }
+      } catch {
+        // Optimistic update still applies
+      }
+      setNotifications((prev) =>
+        prev.map((n) => (n.id === id ? { ...n, unread: false } : n))
+      );
+    },
+    [apiConnected]
+  );
+
+  const markAllNotificationsRead = useCallback(async () => {
+    try {
+      if (apiConnected) {
+        await superAdminApi.markAllNotificationsRead();
+      }
+    } catch {
+      // Optimistic update still applies
+    }
+    setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })));
+    addToast("All notifications marked as read", "info");
+  }, [apiConnected, addToast]);
+
+  // Settings
+  const saveSettings = useCallback(
+    async (nextSettings) => {
+      try {
+        if (apiConnected) {
+          const res = await superAdminApi.updateSettings(nextSettings);
+          if (res.data?.data) {
+            setSettings((prev) => ({ ...prev, ...res.data.data }));
+            addToast("Platform settings saved to database");
+            return;
+          }
+        }
+      } catch (err) {
+        addToast(err.response?.data?.message || "Failed to save settings", "error");
+        return;
+      }
+
+      setSettings((prev) => ({ ...prev, ...nextSettings }));
+      addToast("Platform settings saved");
+    },
+    [apiConnected, addToast]
+  );
+
+  const resetDemoData = useCallback(async () => {
+    try {
+      if (apiConnected) {
+        const res = await superAdminApi.resetDemo();
+        if (res.data?.data) {
+          hydrateFromPayload(res.data.data);
+          addToast("Database demo records restored to defaults", "info");
+          return;
+        }
+      }
+    } catch (err) {
+      addToast(err.response?.data?.message || "Reset failed", "error");
+      return;
+    }
+
+    setOwners(initialOwners);
+    setPgs(initialPgs);
+    setPlans(initialPlans);
+    setSubscriptions(initialSubscriptions);
+    setPayments(initialPayments);
+    setStaff(initialStaff);
+    setNotifications(initialNotifications);
+    setSettings(initialSettings);
+    addToast("Demo data restored to defaults", "info");
+  }, [apiConnected, hydrateFromPayload, addToast]);
+
+  const value = {
+    isAuthenticated,
+    apiConnected,
+    syncWithBackend,
+    login,
+    logout,
+    owners,
+    addOwner,
+    updateOwner,
+    setOwnerStatus,
+    deleteOwner,
+    pgs,
+    addPg,
+    updatePg,
+    setPgStatus,
+    deletePg,
+    plans,
+    savePlan,
+    togglePlanActive,
+    subscriptions,
+    assignSubscription,
+    updateSubscription,
+    payments,
+    recordPayment,
+    updatePaymentStatus,
+    staff,
+    addStaffMember,
+    updateStaffMember,
+    notifications,
+    markNotificationRead,
+    markAllNotificationsRead,
+    settings,
+    saveSettings,
+    resetDemoData,
+    toasts,
+    addToast,
+    dismissToast,
+  };
+
+  return (
+    <AdminContext.Provider value={value}>{children}</AdminContext.Provider>
+  );
+};

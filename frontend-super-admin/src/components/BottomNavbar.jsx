@@ -1,11 +1,10 @@
-
 import { NavLink } from "react-router-dom";
 import {
   LayoutDashboard,
   Users,
   Building2,
   CreditCard,
-  Menu
+  Menu,
 } from "lucide-react";
 
 const items = [
@@ -18,10 +17,9 @@ const items = [
 
 const BottomNavbar = () => {
   return (
-    <nav className="fixed bottom-0 left-0 z-50 w-full border-t border-slate-200 bg-white px-2 pb-[env(safe-area-inset-bottom)]">
+    <nav className="fixed bottom-0 left-0 z-40 w-full border-t border-slate-200 bg-white px-2 pb-[env(safe-area-inset-bottom)] lg:hidden">
       <div className="mx-auto flex max-w-xl items-center justify-around">
-
-        {items.map(item => {
+        {items.map((item) => {
           const Icon = item.icon;
 
           return (
@@ -30,19 +28,16 @@ const BottomNavbar = () => {
               to={item.path}
               end={item.path === "/"}
               className={({ isActive }) =>
-                `flex flex-1 flex-col items-center gap-1 py-3 text-xs font-medium transition ${
-                  isActive
-                    ? "text-indigo-600"
-                    : "text-slate-500"
+                `flex flex-1 flex-col items-center gap-1 py-2.5 text-xs font-medium transition ${
+                  isActive ? "text-indigo-600" : "text-slate-500"
                 }`
               }
             >
-              <Icon size={21} />
+              <Icon size={20} />
               {item.name}
             </NavLink>
           );
         })}
-
       </div>
     </nav>
   );

@@ -1,19 +1,42 @@
-const express = require('express')
-const cors = require('cors')
-const dotenv = require('dotenv')
-const connectDB = require('./config/db')
-dotenv.config()
+const express = require("express");
+const cors = require("cors");
+const dotenv = require("dotenv");
+const mongoose = require("mongoose");
+const connectDB = require("./config/db");
+const superAdminRoutes = require("./routes/superAdminRoutes");
+const { seedIfEmpty } = require("./services/seedSuperAdmin");
 
-const app = express()
+dotenv.config();
 
-app.use(cors())
-app.use(express.json())
+const app = express();
 
+app.use(cors());
+app.use(express.json());
 
+app.get("/", (_req, res) => {
+  res.status(200).json({
+    success: true,
+    message: "StayEase API Is Working Fine And Good",
+  });
+});
 
+app.use("/api/super-admin", superAdminRoutes);
 
-connectDB()
+const startServer = async () => {
+  await connectDB();
+  if (mongoose.connection.readyState === 1) {
+    try {
+      await seedIfEmpty();
+      console.log("Super Admin collections verified/seeded");
+    } catch (err) {
+      console.error("Failed to seed initial Super Admin data:", err.message);
+    }
+  }
 
-app.listen(process.env.PORT,()=>{
-    console.log("Server is running on the port",process.env.PORT)
-})
+  const port = process.env.PORT || 3000;
+  app.listen(port, () => {
+    console.log("Server is running on the port", port);
+  });
+};
+
+startServer();
