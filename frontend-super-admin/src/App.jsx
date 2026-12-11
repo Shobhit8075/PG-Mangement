@@ -7,7 +7,6 @@ import PgManagement from "./pages/PgManagement";
 import Plans from "./pages/Plans";
 import Subscriptions from "./pages/Subscriptions";
 import Payments from "./pages/Payments";
-import Staff from "./pages/Staff";
 import Reports from "./pages/Reports";
 import Setting from "./pages/Setting";
 import More from "./pages/More";
@@ -29,7 +28,6 @@ const App = () => {
         <Route path="/plans" element={<Plans />} />
         <Route path="/subscriptions" element={<Subscriptions />} />
         <Route path="/payments" element={<Payments />} />
-        <Route path="/staff" element={<Staff />} />
         <Route path="/reports" element={<Reports />} />
         <Route path="/settings" element={<Setting />} />
         <Route path="/more" element={<More />} />

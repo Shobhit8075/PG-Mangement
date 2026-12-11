@@ -53,6 +53,13 @@ exports.login = asyncHandler(async (req, res) => {
     });
   }
 
+  if (member.role !== "Super Admin") {
+    return res.status(403).json({
+      success: false,
+      message: "Only Super Admin accounts can sign in",
+    });
+  }
+
   if (member.status !== "Active") {
     return res.status(403).json({
       success: false,

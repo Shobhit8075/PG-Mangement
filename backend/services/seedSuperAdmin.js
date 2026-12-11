@@ -603,54 +603,15 @@ const getSeedStaff = () => {
       lastActive: "Just now",
       passwordHash: defaultPassHash,
     },
-    {
-      code: "STF-02",
-      name: "Ananya Deshmukh",
-      email: "ananya@stayease.in",
-      phone: "+91 98201 44556",
-      role: "Verification Officer",
-      department: "Trust & Safety",
-      status: "Active",
-      lastActive: "18 mins ago",
-      passwordHash: defaultPassHash,
-    },
-    {
-      code: "STF-03",
-      name: "Raghavendra Rao",
-      email: "raghav@stayease.in",
-      phone: "+91 98450 99887",
-      role: "Finance Manager",
-      department: "Billing & Payouts",
-      status: "Active",
-      lastActive: "2 hours ago",
-      passwordHash: defaultPassHash,
-    },
-    {
-      code: "STF-04",
-      name: "Meera Krishnan",
-      email: "meera@stayease.in",
-      phone: "+91 98809 33221",
-      role: "Support Lead",
-      department: "Customer Success",
-      status: "Active",
-      lastActive: "Yesterday",
-      passwordHash: defaultPassHash,
-    },
-    {
-      code: "STF-05",
-      name: "Devansh Patel",
-      email: "devansh@stayease.in",
-      phone: "+91 97123 66554",
-      role: "Verification Officer",
-      department: "Trust & Safety",
-      status: "Inactive",
-      lastActive: "5 days ago",
-      passwordHash: defaultPassHash,
-    },
   ];
 };
 
 const seedIfEmpty = async () => {
+  await Staff.updateMany(
+    { role: { $ne: "Super Admin" }, status: { $ne: "Inactive" } },
+    { $set: { status: "Inactive" } }
+  );
+
   const [ownerCount, planCount, staffCount, settingsCount] = await Promise.all([
     Owner.countDocuments(),
     Plan.countDocuments(),

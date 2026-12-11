@@ -688,65 +688,6 @@ export const AdminProvider = ({ children }) => {
     [apiConnected, addToast]
   );
 
-  // Staff CRUD
-  const addStaffMember = useCallback(
-    async (member) => {
-      try {
-        if (apiConnected) {
-          const res = await superAdminApi.createStaff(member);
-          if (res.data?.data) {
-            setStaff((prev) => [res.data.data, ...prev]);
-            addToast(`Invited ${res.data.data.name} as ${res.data.data.role}`);
-            return;
-          }
-        }
-      } catch (err) {
-        addToast(err.response?.data?.message || "Failed to invite staff", "error");
-        return;
-      }
-
-      const newMember = {
-        id: `STF-${Math.floor(10 + Math.random() * 89)}`,
-        name: member.name.trim(),
-        email: member.email.trim(),
-        phone: member.phone.trim(),
-        role: member.role,
-        department: member.department,
-        status: "Active",
-        lastActive: "Invited just now",
-      };
-      setStaff((prev) => [newMember, ...prev]);
-      addToast(`Invited ${newMember.name} as ${newMember.role}`);
-    },
-    [apiConnected, addToast]
-  );
-
-  const updateStaffMember = useCallback(
-    async (id, patch) => {
-      try {
-        if (apiConnected) {
-          const res = await superAdminApi.updateStaff(id, patch);
-          if (res.data?.data) {
-            setStaff((prev) =>
-              prev.map((m) => (m.id === id ? res.data.data : m))
-            );
-            addToast("Team member updated");
-            return;
-          }
-        }
-      } catch (err) {
-        addToast(err.response?.data?.message || "Failed to update staff", "error");
-        return;
-      }
-
-      setStaff((prev) =>
-        prev.map((m) => (m.id === id ? { ...m, ...patch } : m))
-      );
-      addToast("Team member updated");
-    },
-    [apiConnected, addToast]
-  );
-
   // Notifications
   const markNotificationRead = useCallback(
     async (id) => {
@@ -851,8 +792,6 @@ export const AdminProvider = ({ children }) => {
     recordPayment,
     updatePaymentStatus,
     staff,
-    addStaffMember,
-    updateStaffMember,
     notifications,
     markNotificationRead,
     markAllNotificationsRead,

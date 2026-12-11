@@ -2,7 +2,6 @@ import { useNavigate } from "react-router-dom";
 import {
   Crown,
   IndianRupee,
-  UserCog,
   BarChart3,
   Settings,
   LogOut,
@@ -24,13 +23,6 @@ const LINKS = [
     path: "/payments",
     icon: IndianRupee,
     color: "bg-emerald-50 text-emerald-600",
-  },
-  {
-    name: "Staff & Roles",
-    desc: "Manage super admin team permissions",
-    path: "/staff",
-    icon: UserCog,
-    color: "bg-indigo-50 text-indigo-600",
   },
   {
     name: "Reports & Analytics",

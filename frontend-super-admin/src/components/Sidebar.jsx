@@ -6,7 +6,6 @@ import {
   CreditCard,
   Crown,
   IndianRupee,
-  UserCog,
   BarChart3,
   Settings,
   ShieldCheck,
@@ -52,7 +51,6 @@ const Sidebar = () => {
     {
       label: "Administration",
       items: [
-        { name: "Staff & Roles", path: "/staff", icon: UserCog },
         { name: "Reports", path: "/reports", icon: BarChart3 },
         { name: "Settings", path: "/settings", icon: Settings },
       ],

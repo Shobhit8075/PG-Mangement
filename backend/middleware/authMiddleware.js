@@ -7,10 +7,10 @@ const requireSuperAdmin = (req, res, next) => {
     : "";
 
   const decoded = verifyToken(token);
-  if (!decoded) {
+  if (!decoded || decoded.role !== "Super Admin") {
     return res.status(401).json({
       success: false,
-      message: "Unauthorized: invalid or missing Super Admin token",
+      message: "Unauthorized: valid Super Admin token required",
     });
   }
 

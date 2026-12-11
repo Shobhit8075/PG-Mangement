@@ -46,10 +46,6 @@ export const superAdminApi = {
   createPayment: (payload) => apiClient.post("/api/super-admin/payments", payload),
   updatePayment: (id, payload) => apiClient.patch(`/api/super-admin/payments/${id}`, payload),
 
-  getStaff: () => apiClient.get("/api/super-admin/staff"),
-  createStaff: (payload) => apiClient.post("/api/super-admin/staff", payload),
-  updateStaff: (id, payload) => apiClient.patch(`/api/super-admin/staff/${id}`, payload),
-
   getNotifications: () => apiClient.get("/api/super-admin/notifications"),
   markNotificationRead: (id) =>
     apiClient.patch(`/api/super-admin/notifications/${id}/read`),

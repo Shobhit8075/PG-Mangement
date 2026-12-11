@@ -12,7 +12,6 @@ const PAGE_DESCRIPTIONS = {
   "/plans": "Configure SaaS subscription tiers, pricing, and bed limits.",
   "/subscriptions": "Track active owner plans, renewals, trials, and expirations.",
   "/payments": "Monitor subscription collections, platform commissions, and GST invoices.",
-  "/staff": "Manage internal StayEase super admin & operations team permissions.",
   "/reports": "Analyze city growth, occupancy trends, and export financial reports.",
   "/settings": "Configure platform branding, tax rules, payment gateways, and security.",
   "/more": "Quick access to billing, administration, and platform controls.",

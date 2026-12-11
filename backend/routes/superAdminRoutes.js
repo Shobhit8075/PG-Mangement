@@ -40,11 +40,6 @@ router.get("/payments", ctrl.getPayments);
 router.post("/payments", ctrl.createPayment);
 router.patch("/payments/:id", ctrl.updatePayment);
 
-// Staff
-router.get("/staff", ctrl.getStaff);
-router.post("/staff", ctrl.createStaff);
-router.patch("/staff/:id", ctrl.updateStaff);
-
 // Notifications
 router.get("/notifications", ctrl.getNotifications);
 router.patch("/notifications/read-all", ctrl.markAllNotificationsRead);
