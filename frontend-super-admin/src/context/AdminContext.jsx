@@ -95,6 +95,22 @@ export const AdminProvider = ({ children }) => {
     }
   }, [hydrateFromPayload]);
 
+  const refreshNotifications = useCallback(async () => {
+    try {
+      const res = await superAdminApi.getNotifications();
+      if (res.data?.success && Array.isArray(res.data.data)) {
+        setNotifications(res.data.data);
+      }
+    } catch (err) {
+      console.error("Failed to refresh Super Admin notifications:", err);
+      if (err.response?.status === 401) {
+        localStorage.removeItem(TOKEN_KEY);
+        setIsAuthenticated(false);
+        setApiConnected(false);
+      }
+    }
+  }, []);
+
   useEffect(() => {
     if (isAuthenticated) {
       const timer = setTimeout(() => {
@@ -104,6 +120,12 @@ export const AdminProvider = ({ children }) => {
     }
     return undefined;
   }, [isAuthenticated, syncWithBackend]);
+
+  useEffect(() => {
+    if (!isAuthenticated || !apiConnected) return undefined;
+    const interval = window.setInterval(refreshNotifications, 10000);
+    return () => window.clearInterval(interval);
+  }, [isAuthenticated, apiConnected, refreshNotifications]);
 
   useEffect(() => {
     try {
@@ -188,6 +210,7 @@ export const AdminProvider = ({ children }) => {
           if (res.data?.data) {
             setOwners((prev) => [res.data.data, ...prev]);
             addToast(`Owner "${res.data.data.name}" added`);
+            if (res.data.warning) addToast(res.data.warning, "error");
             return res.data.data;
           }
         }
@@ -329,6 +352,7 @@ export const AdminProvider = ({ children }) => {
               )
             );
             addToast(`PG "${res.data.data.name}" added`);
+            if (res.data.warning) addToast(res.data.warning, "error");
             return res.data.data;
           }
         }
@@ -619,6 +643,37 @@ export const AdminProvider = ({ children }) => {
     [apiConnected, addToast]
   );
 
+  const deleteSubscription = useCallback(
+    async (id) => {
+      const subscription = subscriptions.find((item) => item.id === id);
+      if (!subscription) {
+        addToast("Subscription not found", "error");
+        return false;
+      }
+      if (subscription.status !== "Pending") {
+        addToast("Only pending subscriptions can be deleted", "error");
+        return false;
+      }
+
+      try {
+        if (apiConnected) {
+          await superAdminApi.deleteSubscription(id);
+        }
+      } catch (err) {
+        addToast(
+          err.response?.data?.message || "Failed to delete subscription",
+          "error"
+        );
+        return false;
+      }
+
+      setSubscriptions((prev) => prev.filter((item) => item.id !== id));
+      addToast("Pending subscription deleted", "info");
+      return true;
+    },
+    [apiConnected, subscriptions, addToast]
+  );
+
   // Payments actions
   const recordPayment = useCallback(
     async (data) => {
@@ -628,6 +683,7 @@ export const AdminProvider = ({ children }) => {
           if (res.data?.data) {
             setPayments((prev) => [res.data.data, ...prev]);
             addToast(`Payment ${res.data.data.invoiceNo} recorded`);
+            if (res.data.warning) addToast(res.data.warning, "error");
             return res.data.data;
           }
         }
@@ -788,6 +844,7 @@ export const AdminProvider = ({ children }) => {
     subscriptions,
     assignSubscription,
     updateSubscription,
+    deleteSubscription,
     payments,
     recordPayment,
     updatePaymentStatus,

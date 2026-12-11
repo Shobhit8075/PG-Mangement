@@ -34,6 +34,7 @@ router.patch("/plans/:id", ctrl.updatePlan);
 router.get("/subscriptions", ctrl.getSubscriptions);
 router.post("/subscriptions", ctrl.createSubscription);
 router.patch("/subscriptions/:id", ctrl.updateSubscription);
+router.delete("/subscriptions/:id", ctrl.deleteSubscription);
 
 // Payments
 router.get("/payments", ctrl.getPayments);

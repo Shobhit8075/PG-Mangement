@@ -41,6 +41,7 @@ export const superAdminApi = {
   createSubscription: (payload) => apiClient.post("/api/super-admin/subscriptions", payload),
   updateSubscription: (id, payload) =>
     apiClient.patch(`/api/super-admin/subscriptions/${id}`, payload),
+  deleteSubscription: (id) => apiClient.delete(`/api/super-admin/subscriptions/${id}`),
 
   getPayments: (params) => apiClient.get("/api/super-admin/payments", { params }),
   createPayment: (payload) => apiClient.post("/api/super-admin/payments", payload),

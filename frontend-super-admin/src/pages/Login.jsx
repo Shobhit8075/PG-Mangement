@@ -8,7 +8,7 @@ const Login = () => {
   const [email, setEmail] = useState(
     settings.adminEmail || "superadmin@stayease.in"
   );
-  const [password, setPassword] = useState("StayEase@2026");
+  const [password, setPassword] = useState("admin123");
   const [submitting, setSubmitting] = useState(false);
 
   const handleSubmit = async (e) => {

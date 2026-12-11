@@ -33,6 +33,23 @@ const asyncHandler = (fn) => (req, res) =>
     });
   });
 
+const createAdminNotification = async ({ title, message, route }) => {
+  try {
+    await Notification.create({
+      code: `NTF-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      title,
+      message,
+      time: new Date().toLocaleString("en-IN"),
+      unread: true,
+      route,
+    });
+    return null;
+  } catch (err) {
+    console.error("[SuperAdmin Notification Error]", err);
+    return "The record was saved, but its notification could not be created.";
+  }
+};
+
 // --- AUTH ---
 exports.login = asyncHandler(async (req, res) => {
   const { email, password } = req.body || {};
@@ -175,7 +192,20 @@ exports.createOwner = asyncHandler(async (req, res) => {
     notes: notes || "",
   });
 
-  return res.status(201).json({ success: true, data: owner.toJSON() });
+  const notificationWarning =
+    owner.status === "Pending"
+      ? await createAdminNotification({
+          title: "Owner awaiting verification",
+          message: `${owner.name} from ${owner.city} is awaiting review.`,
+          route: "/owners",
+        })
+      : null;
+
+  return res.status(201).json({
+    success: true,
+    data: owner.toJSON(),
+    ...(notificationWarning ? { warning: notificationWarning } : {}),
+  });
 });
 
 exports.updateOwner = asyncHandler(async (req, res) => {
@@ -259,7 +289,20 @@ exports.createPg = asyncHandler(async (req, res) => {
     await owner.save();
   }
 
-  return res.status(201).json({ success: true, data: pg.toJSON() });
+  const notificationWarning =
+    pg.status === "Pending Review"
+      ? await createAdminNotification({
+          title: "PG awaiting review",
+          message: `${pg.name} in ${pg.city} is awaiting review.`,
+          route: "/pg-management",
+        })
+      : null;
+
+  return res.status(201).json({
+    success: true,
+    data: pg.toJSON(),
+    ...(notificationWarning ? { warning: notificationWarning } : {}),
+  });
 });
 
 exports.updatePg = asyncHandler(async (req, res) => {
@@ -386,6 +429,26 @@ exports.updateSubscription = asyncHandler(async (req, res) => {
   return res.status(200).json({ success: true, data: sub.toJSON() });
 });
 
+exports.deleteSubscription = asyncHandler(async (req, res) => {
+  const sub = await findDoc(Subscription, req.params.id);
+  if (!sub) {
+    return res
+      .status(404)
+      .json({ success: false, message: "Subscription not found" });
+  }
+  if (sub.status !== "Pending") {
+    return res.status(409).json({
+      success: false,
+      message: "Only pending subscriptions can be deleted",
+    });
+  }
+
+  await sub.deleteOne();
+  return res
+    .status(200)
+    .json({ success: true, message: "Pending subscription deleted" });
+});
+
 // --- PAYMENTS ---
 exports.getPayments = asyncHandler(async (_req, res) => {
   const list = await Payment.find().sort({ date: -1, createdAt: -1 });
@@ -414,7 +477,20 @@ exports.createPayment = asyncHandler(async (req, res) => {
     date: body.date || new Date().toISOString().slice(0, 10),
   });
 
-  return res.status(201).json({ success: true, data: payment.toJSON() });
+  const notificationWarning =
+    payment.status === "Pending" || payment.status === "Failed"
+      ? await createAdminNotification({
+          title: `Payment ${payment.status.toLowerCase()}`,
+          message: `${payment.invoiceNo} for ${payment.ownerName} needs attention.`,
+          route: "/payments",
+        })
+      : null;
+
+  return res.status(201).json({
+    success: true,
+    data: payment.toJSON(),
+    ...(notificationWarning ? { warning: notificationWarning } : {}),
+  });
 });
 
 exports.updatePayment = asyncHandler(async (req, res) => {

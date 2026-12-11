@@ -1,5 +1,12 @@
 import { useMemo, useState } from "react";
-import { Search, Plus, RefreshCw, XCircle, CheckCircle2 } from "lucide-react";
+import {
+  Search,
+  Plus,
+  RefreshCw,
+  XCircle,
+  CheckCircle2,
+  Trash2,
+} from "lucide-react";
 import { useAdmin } from "../context/adminStore";
 import StatusBadge from "../components/StatusBadge";
 import Modal from "../components/Modal";
@@ -12,12 +19,14 @@ const Subscriptions = () => {
     plans,
     assignSubscription,
     updateSubscription,
+    deleteSubscription,
   } = useAdmin();
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [planFilter, setPlanFilter] = useState("All");
   const [modalOpen, setModalOpen] = useState(false);
+  const [subscriptionToDelete, setSubscriptionToDelete] = useState(null);
 
   const [form, setForm] = useState({
     ownerId: owners[0]?.id || "",
@@ -66,6 +75,12 @@ const Subscriptions = () => {
     e.preventDefault();
     assignSubscription(form);
     setModalOpen(false);
+  };
+
+  const handleDeleteSubscription = async () => {
+    if (!subscriptionToDelete) return;
+    const deleted = await deleteSubscription(subscriptionToDelete.id);
+    if (deleted) setSubscriptionToDelete(null);
   };
 
   return (
@@ -243,6 +258,16 @@ const Subscriptions = () => {
                             <XCircle size={16} />
                           </button>
                         )}
+                        {sub.status === "Pending" && (
+                          <button
+                            type="button"
+                            onClick={() => setSubscriptionToDelete(sub)}
+                            title="Delete pending subscription"
+                            className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50"
+                          >
+                            <Trash2 size={16} />
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -339,6 +364,40 @@ const Subscriptions = () => {
             </button>
           </div>
         </form>
+      </Modal>
+
+      <Modal
+        open={Boolean(subscriptionToDelete)}
+        onClose={() => setSubscriptionToDelete(null)}
+        title="Delete pending subscription?"
+        subtitle="This action permanently removes the pending record."
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-slate-600">
+            Delete subscription{" "}
+            <span className="font-semibold text-slate-900">
+              {subscriptionToDelete?.id}
+            </span>
+            ? Active, trial, expired, and cancelled subscriptions cannot be
+            deleted.
+          </p>
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setSubscriptionToDelete(null)}
+              className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              Keep Subscription
+            </button>
+            <button
+              type="button"
+              onClick={handleDeleteSubscription}
+              className="rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700"
+            >
+              Delete
+            </button>
+          </div>
+        </div>
       </Modal>
     </div>
   );

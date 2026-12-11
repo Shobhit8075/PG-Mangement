@@ -543,8 +543,8 @@ export const initialPayments = [
 export const initialStaff = [
   {
     id: "STF-01",
-    name: "Shobhit Sharma",
-    email: "shobhit@stayease.in",
+    name: "Shobhit Chaurasia",
+    email: "shobhitchaurasia@gmail.com",
     phone: "+91 98100 11223",
     role: "Super Admin",
     department: "Executive",
@@ -644,8 +644,8 @@ export const initialSettings = {
   emailAlerts: true,
   smsAlerts: true,
   weeklyDigest: true,
-  adminName: "Shobhit Sharma",
-  adminEmail: "superadmin@stayease.in",
+  adminName: "Shobhit Chaurasia",
+  adminEmail: "shobhitchaurasia246@gmail.com",
   twoFactorEnabled: true,
 };
 

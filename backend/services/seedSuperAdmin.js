@@ -594,7 +594,7 @@ const getSeedStaff = () => {
   return [
     {
       code: "STF-01",
-      name: "Shobhit Sharma",
+      name: "Shobhit Chaurasia",
       email: process.env.SUPER_ADMIN_EMAIL || "superadmin@stayease.in",
       phone: "+91 98100 11223",
       role: "Super Admin",
