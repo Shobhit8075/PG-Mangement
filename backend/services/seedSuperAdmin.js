@@ -7,7 +7,13 @@ const Payment = require("../models/Payment");
 const Staff = require("../models/Staff");
 const Notification = require("../models/Notification");
 const PlatformSettings = require("../models/PlatformSettings");
+const Room = require("../models/Room");
+const Application = require("../models/Application");
+const Tenant = require("../models/Tenant");
+const RentLedger = require("../models/RentLedger");
+const OwnerNotification = require("../models/OwnerNotification");
 const { hashPassword } = require("../utils/authToken");
+const normalizePhone = require("../utils/normalizePhone");
 
 const SEED_OWNERS = [
   {
@@ -617,8 +623,68 @@ const seedIfEmpty = async () => {
   ]);
 
   if (planCount === 0) await Plan.insertMany(SEED_PLANS);
-  if (ownerCount === 0) await Owner.insertMany(SEED_OWNERS);
-  if ((await PgBuilding.countDocuments()) === 0) await PgBuilding.insertMany(SEED_PGS);
+  if (ownerCount === 0) {
+    await Owner.insertMany(
+      SEED_OWNERS.map((owner) => ({
+        ...owner,
+        phoneNormalized: normalizePhone(owner.phone) || undefined,
+        passwordHash: hashPassword(owner.phone),
+      }))
+    );
+  } else {
+    const ownersNeedingBackfill = await Owner.find({
+      $or: [
+        { passwordHash: { $exists: false } },
+        { passwordHash: "" },
+        { phoneNormalized: { $exists: false } },
+      ],
+    }).select("+passwordHash +phoneNormalized");
+    for (const owner of ownersNeedingBackfill) {
+      let dirty = false;
+      if (!owner.phoneNormalized && owner.phone) {
+        owner.phoneNormalized = normalizePhone(owner.phone) || undefined;
+        dirty = true;
+      }
+      if (!owner.passwordHash) {
+        owner.passwordHash = hashPassword(owner.phone || "StayEase@2026");
+        dirty = true;
+      }
+      if (dirty) await owner.save();
+    }
+  }
+
+  if ((await PgBuilding.countDocuments()) === 0) {
+    await PgBuilding.insertMany(
+      SEED_PGS.map((pg) => ({
+        ...pg,
+        slug: `${pg.code.toLowerCase()}-${pg.name
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/^-|-$/g, "")
+          .slice(0, 36)}`,
+        address: [pg.area, pg.city].filter(Boolean).join(", "),
+      }))
+    );
+  } else {
+    const pgsMissingSlug = await PgBuilding.find({
+      $or: [{ slug: { $exists: false } }, { slug: "" }, { address: "" }],
+    });
+    for (const pg of pgsMissingSlug) {
+      if (!pg.slug) {
+        const base = `${pg.code || pg._id}-${pg.name || "pg"}`
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/^-|-$/g, "")
+          .slice(0, 42);
+        pg.slug = base || String(pg._id);
+      }
+      if (!pg.address) {
+        pg.address = [pg.area, pg.city].filter(Boolean).join(", ");
+      }
+      await pg.save();
+    }
+  }
+
   if ((await Subscription.countDocuments()) === 0) {
     await Subscription.insertMany(SEED_SUBSCRIPTIONS);
   }
@@ -642,6 +708,11 @@ const resetSeedData = async () => {
     Staff.deleteMany({}),
     Notification.deleteMany({}),
     PlatformSettings.deleteMany({}),
+    Room.deleteMany({}),
+    Application.deleteMany({}),
+    Tenant.deleteMany({}),
+    RentLedger.deleteMany({}),
+    OwnerNotification.deleteMany({}),
   ]);
   await seedIfEmpty();
 };
