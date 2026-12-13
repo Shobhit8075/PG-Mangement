@@ -6,11 +6,14 @@ const ownerSchema = new mongoose.Schema(
     name: { type: String, required: true, trim: true },
     email: { type: String, required: true, trim: true, lowercase: true, unique: true },
     phone: { type: String, default: "" },
-    city: { type: String, required: true, trim: true },
+    phoneNormalized: { type: String, select: false },
+    passwordHash: { type: String, select: false },
+    address: { type: String, default: "", trim: true },
+    city: { type: String, default: "", trim: true },
     pgCount: { type: Number, default: 0 },
-    planId: { type: String, default: "PLAN-STARTER" },
-    planName: { type: String, default: "Starter" },
-    monthlySpend: { type: Number, default: 1999 },
+    planId: { type: String, default: "" },
+    planName: { type: String, default: "" },
+    monthlySpend: { type: Number, default: 0 },
     kycStatus: {
       type: String,
       enum: ["Verified", "Pending", "Rejected"],
@@ -28,12 +31,24 @@ const ownerSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+ownerSchema.index(
+  { phoneNormalized: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      phoneNormalized: { $type: "string", $gt: "" },
+    },
+  }
+);
+
 ownerSchema.set("toJSON", {
   virtuals: true,
   transform: (_doc, ret) => {
     ret.id = ret.code || String(ret._id);
     delete ret._id;
     delete ret.__v;
+    delete ret.phoneNormalized;
+    delete ret.passwordHash;
     return ret;
   },
 });

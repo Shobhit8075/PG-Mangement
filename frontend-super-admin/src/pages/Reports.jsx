@@ -6,7 +6,15 @@ import { revenueSeriesYear } from "../data/mockData";
 import { exportToCSV, formatINR } from "../utils/formatters";
 
 const Reports = () => {
-  const { owners, pgs, plans, subscriptions, payments, addToast } = useAdmin();
+  const {
+    owners,
+    pgs,
+    plans,
+    subscriptionTemplates,
+    subscriptions,
+    payments,
+    addToast,
+  } = useAdmin();
 
   const cityBreakdown = useMemo(() => {
     const map = {};
@@ -22,9 +30,13 @@ const Reports = () => {
   }, [pgs]);
 
   const planRevenue = useMemo(() => {
-    return plans.map((plan) => {
-      const subs = subscriptions.filter(
-        (s) => s.planId === plan.id && (s.status === "Active" || s.status === "Trial")
+    const activeSubscriptions = subscriptions.filter(
+      (subscription) =>
+        subscription.status === "Active" || subscription.status === "Trial"
+    );
+    const legacyPlans = plans.map((plan) => {
+      const subs = activeSubscriptions.filter(
+        (subscription) => subscription.planId === plan.id
       );
       return {
         name: plan.name,
@@ -32,7 +44,28 @@ const Reports = () => {
         mrr: subs.length * plan.monthlyPrice,
       };
     });
-  }, [plans, subscriptions]);
+    const templatePlans = subscriptionTemplates.map((template) => {
+      const subs = activeSubscriptions.filter(
+        (subscription) =>
+          (subscription.templateId || subscription.planId) === template.id
+      );
+      const monthlyRevenue = subs.reduce((sum, subscription) => {
+        if (subscription.cycle === "Yearly") return sum + subscription.amount / 12;
+        if (subscription.cycle === "Weekly") return sum + (subscription.amount * 30) / 7;
+        if (subscription.cycle === "Custom Day") {
+          const durationDays = Number(subscription.durationDays) || 30;
+          return sum + (subscription.amount * 30) / durationDays;
+        }
+        return sum + (subscription.cycle === "Free Trial" ? 0 : subscription.amount);
+      }, 0);
+      return {
+        name: template.name,
+        subscribers: subs.length,
+        mrr: monthlyRevenue,
+      };
+    });
+    return [...legacyPlans, ...templatePlans];
+  }, [plans, subscriptionTemplates, subscriptions]);
 
   const totalBeds = pgs.reduce((s, p) => s + p.totalBeds, 0);
   const occupiedBeds = pgs.reduce((s, p) => s + p.occupiedBeds, 0);
@@ -79,12 +112,12 @@ const Reports = () => {
   const exportOwnersReport = () => {
     exportToCSV(
       "stayease-owners-report.csv",
-      ["ID", "Owner", "Email", "City", "PGs", "Plan", "Monthly Spend", "Status"],
+      ["ID", "Owner", "Email", "Address", "PGs", "Plan", "Monthly Spend", "Status"],
       owners.map((o) => [
         o.id,
         o.name,
         o.email,
-        o.city,
+        o.address || o.city,
         o.pgCount,
         o.planName,
         o.monthlySpend,

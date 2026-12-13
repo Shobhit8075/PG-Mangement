@@ -4,26 +4,35 @@ import {
   Plus,
   Download,
   Eye,
+  ArrowLeft,
+  UserRound,
   CheckCircle,
   Ban,
-  Trash2,
   MapPin,
   Phone,
   Mail,
   Building2,
+  CalendarDays,
+  CreditCard,
+  ReceiptText,
+  Printer,
 } from "lucide-react";
 import { useAdmin } from "../context/adminStore";
 import StatusBadge from "../components/StatusBadge";
 import Modal from "../components/Modal";
-import SlideOver from "../components/SlideOver";
+import InvoiceModal from "../components/InvoiceModal";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { exportToCSV, formatDate, formatINR } from "../utils/formatters";
 
 const EMPTY_FORM = {
   name: "",
   email: "",
   phone: "",
-  city: "",
-  planId: "PLAN-STARTER",
+  password: "",
+  address: "",
+  subscriptionTemplateId: "",
+  paymentMode: "Paid",
+  partialPaidAmount: "",
   status: "Active",
   gstin: "",
   notes: "",
@@ -34,24 +43,48 @@ const Owners = () => {
     owners,
     pgs,
     plans,
+    subscriptionTemplates,
+    subscriptions,
+    payments,
+    settings,
     addOwner,
     updateOwner,
     setOwnerStatus,
-    deleteOwner,
     addToast,
   } = useAdmin();
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
-  const [cityFilter, setCityFilter] = useState("All");
+  const [locationFilter, setLocationFilter] = useState("All");
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
-  const [selectedOwnerId, setSelectedOwnerId] = useState(null);
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const selectedOwnerId = searchParams.get("ownerId");
+  const fromSource = searchParams.get("from");
+  const setSelectedOwnerId = (ownerId) => {
+    if (ownerId) {
+      setSearchParams({ ownerId });
+    } else {
+      setSearchParams({});
+    }
+  };
+  const [invoicePayment, setInvoicePayment] = useState(null);
 
-  const cities = useMemo(
-    () => ["All", ...Array.from(new Set(owners.map((o) => o.city))).sort()],
+  const locations = useMemo(
+    () => [
+      "All",
+      ...Array.from(new Set(owners.map((owner) => owner.address || owner.city).filter(Boolean))).sort(),
+    ],
     [owners]
+  );
+  const activeSubscriptionTemplates = useMemo(
+    () => subscriptionTemplates.filter((template) => template.active),
+    [subscriptionTemplates]
+  );
+  const selectedTemplate = activeSubscriptionTemplates.find(
+    (template) => template.id === form.subscriptionTemplateId
   );
 
   const filteredOwners = useMemo(() => {
@@ -62,18 +95,19 @@ const Owners = () => {
         o.name.toLowerCase().includes(q) ||
         o.email.toLowerCase().includes(q) ||
         o.phone.toLowerCase().includes(q) ||
-        o.city.toLowerCase().includes(q);
+        (o.address || o.city || "").toLowerCase().includes(q);
       const matchesStatus = statusFilter === "All" || o.status === statusFilter;
-      const matchesCity = cityFilter === "All" || o.city === cityFilter;
-      return matchesQuery && matchesStatus && matchesCity;
+      const matchesLocation =
+        locationFilter === "All" ||
+        (o.address || o.city || "") === locationFilter;
+      return matchesQuery && matchesStatus && matchesLocation;
     });
-  }, [owners, search, statusFilter, cityFilter]);
+  }, [owners, search, statusFilter, locationFilter]);
 
   const counts = useMemo(
     () => ({
       total: owners.length,
       active: owners.filter((o) => o.status === "Active").length,
-      pending: owners.filter((o) => o.status === "Pending").length,
       suspended: owners.filter((o) => o.status === "Suspended").length,
     }),
     [owners]
@@ -92,9 +126,72 @@ const Owners = () => {
     [pgs, selectedOwner]
   );
 
+  const selectedOwnerSubscriptions = useMemo(
+    () =>
+      selectedOwner
+        ? subscriptions
+            .filter((subscription) => subscription.ownerId === selectedOwner.id)
+            .sort((a, b) =>
+              String(b.startDate || "").localeCompare(String(a.startDate || ""))
+            )
+        : [],
+    [subscriptions, selectedOwner]
+  );
+  const selectedOwnerCurrentSubscription = useMemo(
+    () =>
+      selectedOwnerSubscriptions.find((subscription) =>
+        ["Active", "Trial", "Pending"].includes(subscription.status)
+      ) ||
+      selectedOwnerSubscriptions[0] ||
+      null,
+    [selectedOwnerSubscriptions]
+  );
+
+  const selectedOwnerPayments = useMemo(
+    () =>
+      selectedOwner
+        ? payments
+            .filter(
+              (payment) =>
+                payment.ownerId === selectedOwner.id ||
+                (!payment.ownerId && payment.ownerName === selectedOwner.name)
+            )
+            .sort((a, b) =>
+              String(b.date || "").localeCompare(String(a.date || ""))
+            )
+        : [],
+    [payments, selectedOwner]
+  );
+
+  const selectedOwnerPlan = useMemo(
+    () =>
+      selectedOwner
+        ? plans.find(
+            (plan) =>
+              plan.id ===
+              (selectedOwnerCurrentSubscription?.planId || selectedOwner.planId)
+          ) ||
+          plans.find((plan) => plan.name === selectedOwner.planName) ||
+          null
+        : null,
+    [plans, selectedOwner, selectedOwnerCurrentSubscription]
+  );
+  const selectedOwnerSubscriptionTemplate = useMemo(
+    () =>
+      selectedOwnerCurrentSubscription
+        ? subscriptionTemplates.find(
+            (template) =>
+              template.id === selectedOwnerCurrentSubscription.templateId ||
+              template.id === selectedOwnerCurrentSubscription.planId ||
+              template.name === selectedOwnerCurrentSubscription.planName
+          )
+        : null,
+    [selectedOwnerCurrentSubscription, subscriptionTemplates]
+  );
+
   const openCreateModal = () => {
     setEditingId(null);
-    setForm({ ...EMPTY_FORM, planId: plans[0]?.id || "PLAN-STARTER" });
+    setForm({ ...EMPTY_FORM });
     setModalOpen(true);
   };
 
@@ -104,8 +201,7 @@ const Owners = () => {
       name: owner.name,
       email: owner.email,
       phone: owner.phone,
-      city: owner.city,
-      planId: owner.planId,
+      address: owner.address || owner.city || "",
       status: owner.status,
       gstin: owner.gstin || "",
       notes: owner.notes || "",
@@ -113,32 +209,68 @@ const Owners = () => {
     setModalOpen(true);
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!form.name.trim() || !form.email.trim() || !form.city.trim()) {
-      addToast("Name, email, and city are required", "error");
+    if (!form.name.trim() || !form.email.trim() || !form.phone.trim()) {
+      addToast("Full name, email address, and phone number are required", "error");
       return;
     }
-    if (editingId) {
-      updateOwner(editingId, form);
-    } else {
-      addOwner(form);
+    if (!editingId && form.password.trim() && form.password.length < 8) {
+      addToast("Password must be at least 8 characters", "error");
+      return;
     }
+    if (
+      !editingId &&
+      form.subscriptionTemplateId &&
+      !activeSubscriptionTemplates.some(
+        (template) => template.id === form.subscriptionTemplateId
+      )
+    ) {
+      addToast("Please select an active subscription plan", "error");
+      return;
+    }
+    if (
+      !editingId &&
+      form.paymentMode === "Partially Paid" &&
+      (!Number(form.partialPaidAmount) ||
+        Number(form.partialPaidAmount) <= 0 ||
+        Number(form.partialPaidAmount) >= Number(selectedTemplate?.amount || 0))
+    ) {
+      addToast("Enter a partial amount greater than zero and less than the plan price", "error");
+      return;
+    }
+    const saved = editingId
+      ? await updateOwner(editingId, {
+          name: form.name.trim(),
+          email: form.email.trim().toLowerCase(),
+          phone: form.phone.trim(),
+          address: form.address.trim(),
+          status: form.status,
+          gstin: form.gstin.trim(),
+          notes: form.notes.trim(),
+        })
+      : await addOwner({
+          ...form,
+          address: form.address.trim(),
+          subscriptionTemplateId: form.subscriptionTemplateId || undefined,
+          partialPaidAmount: Number(form.partialPaidAmount) || undefined,
+        });
+    if (!saved) return;
     setModalOpen(false);
   };
 
   const handleExport = () => {
     exportToCSV(
       "stayease-owners.csv",
-      ["ID", "Name", "Email", "Phone", "City", "PGs", "Plan", "Monthly Spend", "KYC", "Status", "Joined"],
+      ["ID", "Name", "Email", "Phone", "Address", "PGs", "Plan", "Monthly Spend", "KYC", "Status", "Joined"],
       filteredOwners.map((o) => [
         o.id,
         o.name,
         o.email,
         o.phone,
-        o.city,
+        o.address || o.city,
         o.pgCount,
-        o.planName,
+        o.planName || "No plan assigned",
         o.monthlySpend,
         o.kycStatus,
         o.status,
@@ -148,14 +280,454 @@ const Owners = () => {
     addToast(`Exported ${filteredOwners.length} owner records`);
   };
 
+  if (selectedOwner) {
+    const paidTotal = selectedOwnerPayments
+      .filter((payment) => payment.status === "Paid")
+      .reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
+
+    return (
+      <div className="mx-auto max-w-6xl space-y-6">
+        <button
+          type="button"
+          onClick={() => {
+            if (fromSource === "subscriptions") {
+              navigate("/subscriptions");
+            } else {
+              setSelectedOwnerId(null);
+            }
+          }}
+          className="inline-flex items-center gap-2 text-sm font-semibold text-slate-600 transition hover:text-indigo-600"
+        >
+          <ArrowLeft size={16} />
+          {fromSource === "subscriptions" ? "Back to subscriptions" : "Back to owners"}
+        </button>
+
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-7">
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
+            <div className="flex items-start gap-4">
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-indigo-50 text-xl font-bold text-indigo-700">
+                {selectedOwner.name
+                  .split(/\s+/)
+                  .map((part) => part[0])
+                  .slice(0, 2)
+                  .join("")
+                  .toUpperCase()}
+              </div>
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+                  Owner profile · {selectedOwner.id}
+                </p>
+                <h1 className="mt-1 text-2xl font-bold text-slate-900">
+                  {selectedOwner.name}
+                </h1>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <StatusBadge status={selectedOwner.status} />
+                  <StatusBadge status={selectedOwner.kycStatus} />
+                </div>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedOwnerId(null);
+                  openEditModal(selectedOwner);
+                }}
+                className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+              >
+                Edit Profile
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setOwnerStatus(
+                    selectedOwner.id,
+                    selectedOwner.status === "Active" ? "Suspended" : "Active"
+                  )
+                }
+                className={`rounded-xl px-4 py-2 text-sm font-semibold text-white transition ${
+                  selectedOwner.status === "Active"
+                    ? "bg-rose-600 hover:bg-rose-700"
+                    : "bg-emerald-600 hover:bg-emerald-700"
+                }`}
+              >
+                {selectedOwner.status === "Active"
+                  ? "Suspend Owner"
+                  : "Activate Owner"}
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          {[
+            ["Linked PGs", selectedOwnerPgs.length, Building2, "text-indigo-600"],
+            [
+              "Subscriptions",
+              selectedOwnerSubscriptions.length,
+              CreditCard,
+              "text-violet-600",
+            ],
+            [
+              "Transactions",
+              selectedOwnerPayments.length,
+              ReceiptText,
+              "text-amber-600",
+            ],
+            ["Paid Total", formatINR(paidTotal), CreditCard, "text-emerald-600"],
+          ].map(([label, value, Icon, color]) => (
+            <div
+              key={label}
+              className="rounded-2xl border border-slate-200 bg-white p-4"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-medium text-slate-500">{label}</p>
+                <Icon size={16} className={color} />
+              </div>
+              <p className={`mt-2 text-xl font-bold ${color}`}>{value}</p>
+            </div>
+          ))}
+        </div>
+
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+          <section className="rounded-2xl border border-slate-200 bg-white p-5 lg:col-span-2">
+            <h2 className="text-base font-bold text-slate-900">
+              Owner Information
+            </h2>
+            <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+              {[
+                ["Email", selectedOwner.email, Mail],
+                ["Phone", selectedOwner.phone || "Not provided", Phone],
+                ["Address", selectedOwner.address || selectedOwner.city || "Not provided", MapPin],
+                ["Joined", formatDate(selectedOwner.joinedAt), CalendarDays],
+                ["GSTIN", selectedOwner.gstin || "Not provided", ReceiptText],
+                ["PG count", selectedOwner.pgCount ?? selectedOwnerPgs.length, Building2],
+              ].map(([label, value, Icon]) => (
+                <div
+                  key={label}
+                  className="flex items-start gap-3 rounded-xl bg-slate-50 p-3.5"
+                >
+                  <Icon size={16} className="mt-0.5 shrink-0 text-slate-400" />
+                  <div className="min-w-0">
+                    <p className="text-xs font-medium text-slate-500">{label}</p>
+                    <p className="mt-0.5 break-words text-sm font-semibold text-slate-800">
+                      {value}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+            {selectedOwner.notes && (
+              <div className="mt-4 rounded-xl border border-slate-100 p-4">
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+                  Admin Notes
+                </p>
+                <p className="mt-1.5 whitespace-pre-wrap text-sm text-slate-600">
+                  {selectedOwner.notes}
+                </p>
+              </div>
+            )}
+          </section>
+
+          <section className="rounded-2xl border border-slate-200 bg-white p-5">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-base font-bold text-slate-900">
+                Current Plan
+              </h2>
+              <span className="rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700">
+                {selectedOwnerCurrentSubscription?.planName ||
+                  selectedOwner.planName ||
+                  "No plan"}
+              </span>
+            </div>
+            {selectedOwnerCurrentSubscription ? (
+              <div className="mt-4 space-y-4">
+                <div className="grid grid-cols-2 gap-3 rounded-xl bg-slate-50 p-3 text-center text-xs">
+                  <div>
+                    <p className="text-slate-400">Plan Price</p>
+                    <p className="mt-1 font-bold text-slate-800">
+                      {formatINR(selectedOwnerCurrentSubscription.amount)}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-slate-400">Billing Cycle</p>
+                    <p className="mt-1 font-bold text-slate-800">
+                      {selectedOwnerCurrentSubscription.cycle}
+                      {selectedOwnerCurrentSubscription.durationDays
+                        ? ` · ${selectedOwnerCurrentSubscription.durationDays} days`
+                        : ""}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-slate-400">Started</p>
+                    <p className="mt-1 font-bold text-slate-800">
+                      {formatDate(selectedOwnerCurrentSubscription.startDate)}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-slate-400">Renewal</p>
+                    <p className="mt-1 font-bold text-slate-800">
+                      {formatDate(selectedOwnerCurrentSubscription.renewalDate)}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <StatusBadge status={selectedOwnerCurrentSubscription.status} />
+                    <span
+                      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                        selectedOwnerCurrentSubscription.autoRenew
+                          ? "bg-indigo-50 text-indigo-700"
+                          : "bg-slate-100 text-slate-600"
+                      }`}
+                    >
+                      Auto-Renew:{" "}
+                      {selectedOwnerCurrentSubscription.autoRenew ? "Enabled" : "Off"}
+                    </span>
+                  </div>
+                  <span className="text-xs font-semibold text-slate-600">
+                    Payment: {selectedOwnerCurrentSubscription.paymentMode || "Not recorded"}
+                  </span>
+                </div>
+                {selectedOwnerSubscriptionTemplate?.features?.length > 0 && (
+                  <ul className="space-y-2">
+                    {selectedOwnerSubscriptionTemplate.features.map((feature) => (
+                      <li
+                        key={feature}
+                        className="flex gap-2 text-xs text-slate-600"
+                      >
+                        <span className="text-emerald-600">•</span>
+                        {feature}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            ) : selectedOwnerPlan ? (
+              <>
+                <p className="mt-3 text-sm text-slate-500">
+                  {selectedOwnerPlan.tagline || "Subscription plan"}
+                </p>
+                <div className="mt-4 grid grid-cols-2 gap-3 rounded-xl bg-slate-50 p-3 text-center text-xs">
+                  <div>
+                    <p className="text-slate-400">Monthly</p>
+                    <p className="mt-1 font-bold text-slate-800">
+                      {formatINR(selectedOwnerPlan.monthlyPrice)}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-slate-400">Yearly</p>
+                    <p className="mt-1 font-bold text-slate-800">
+                      {formatINR(selectedOwnerPlan.yearlyPrice)}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-slate-400">Max PGs</p>
+                    <p className="mt-1 font-bold text-slate-800">
+                      {selectedOwnerPlan.maxPgs}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-slate-400">Max Beds</p>
+                    <p className="mt-1 font-bold text-slate-800">
+                      {selectedOwnerPlan.maxBeds}
+                    </p>
+                  </div>
+                </div>
+                {selectedOwnerPlan.features?.length > 0 && (
+                  <ul className="mt-4 space-y-2">
+                    {selectedOwnerPlan.features.map((feature) => (
+                      <li
+                        key={feature}
+                        className="flex gap-2 text-xs text-slate-600"
+                      >
+                        <span className="text-emerald-600">•</span>
+                        {feature}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </>
+            ) : (
+              <div className="mt-4 rounded-xl bg-slate-50 p-4">
+                <p className="text-sm font-semibold text-slate-800">
+                  {selectedOwner.planName || "No plan assigned"}
+                </p>
+                {selectedOwner.planName ? (
+                  <p className="mt-1 text-xs text-slate-500">
+                    Monthly spend: {formatINR(selectedOwner.monthlySpend)}
+                  </p>
+                ) : null}
+              </div>
+            )}
+          </section>
+        </div>
+
+        <section className="rounded-2xl border border-slate-200 bg-white p-5">
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <div>
+              <h2 className="text-base font-bold text-slate-900">
+                Subscription History
+              </h2>
+              <p className="mt-1 text-xs text-slate-500">
+                Plans and billing periods assigned to this owner
+              </p>
+            </div>
+            <CreditCard size={18} className="text-slate-400" />
+          </div>
+          {selectedOwnerSubscriptions.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-slate-200 p-5 text-center text-sm text-slate-500">
+              No subscription history available.
+            </p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[760px] text-left">
+                <thead className="bg-slate-50 text-xs font-semibold uppercase text-slate-500">
+                  <tr>
+                    <th className="px-4 py-3">Plan</th>
+                    <th className="px-4 py-3">Billing</th>
+                    <th className="px-4 py-3">Amount</th>
+                    <th className="px-4 py-3">Start date</th>
+                    <th className="px-4 py-3">Renewal date</th>
+                    <th className="px-4 py-3">Auto-Renew</th>
+                    <th className="px-4 py-3">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {selectedOwnerSubscriptions.map((subscription) => (
+                    <tr key={subscription.id}>
+                      <td className="px-4 py-3 text-sm font-semibold text-slate-800">
+                        {subscription.planName}
+                      </td>
+                      <td className="px-4 py-3 text-sm text-slate-600">
+                        {subscription.cycle}
+                        {subscription.durationDays
+                          ? ` · ${subscription.durationDays} days`
+                          : ""}
+                      </td>
+                      <td className="px-4 py-3 text-sm font-semibold text-slate-800">
+                        {formatINR(subscription.amount)}
+                      </td>
+                      <td className="px-4 py-3 text-sm text-slate-600">
+                        {formatDate(subscription.startDate)}
+                      </td>
+                      <td className="px-4 py-3 text-sm text-slate-600">
+                        {formatDate(subscription.renewalDate)}
+                      </td>
+                      <td className="px-4 py-3">
+                        <span
+                          className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                            subscription.autoRenew
+                              ? "bg-indigo-50 text-indigo-700"
+                              : "bg-slate-100 text-slate-500"
+                          }`}
+                        >
+                          {subscription.autoRenew ? "Enabled" : "Off"}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3">
+                        <StatusBadge status={subscription.status} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+
+        <section className="rounded-2xl border border-slate-200 bg-white p-5">
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <div>
+              <h2 className="text-base font-bold text-slate-900">
+                Transaction History
+              </h2>
+              <p className="mt-1 text-xs text-slate-500">
+                Payments and invoices associated with this owner
+              </p>
+            </div>
+            <ReceiptText size={18} className="text-slate-400" />
+          </div>
+          {selectedOwnerPayments.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-slate-200 p-5 text-center text-sm text-slate-500">
+              No transactions found for this owner.
+            </p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[820px] text-left">
+                <thead className="bg-slate-50 text-xs font-semibold uppercase text-slate-500">
+                  <tr>
+                    <th className="px-4 py-3">Invoice</th>
+                    <th className="px-4 py-3">Type / PG</th>
+                    <th className="px-4 py-3">Method</th>
+                    <th className="px-4 py-3">Amount</th>
+                    <th className="px-4 py-3">GST</th>
+                    <th className="px-4 py-3">Date</th>
+                    <th className="px-4 py-3">Status</th>
+                    <th className="px-4 py-3 text-right">Invoice</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {selectedOwnerPayments.map((payment) => (
+                    <tr key={payment.id}>
+                      <td className="px-4 py-3 text-sm font-semibold text-slate-800">
+                        {payment.invoiceNo || payment.id}
+                      </td>
+                      <td className="px-4 py-3">
+                        <p className="text-sm font-medium text-slate-800">
+                          {payment.type}
+                        </p>
+                        <p className="text-xs text-slate-500">{payment.pgName}</p>
+                      </td>
+                      <td className="px-4 py-3 text-sm text-slate-600">
+                        {payment.method || "—"}
+                      </td>
+                      <td className="px-4 py-3 text-sm font-semibold text-slate-800">
+                        {formatINR(payment.amount)}
+                      </td>
+                      <td className="px-4 py-3 text-sm text-slate-600">
+                        {formatINR(payment.gstAmount)}
+                      </td>
+                      <td className="px-4 py-3 text-sm text-slate-600">
+                        {formatDate(payment.date)}
+                      </td>
+                      <td className="px-4 py-3">
+                        <StatusBadge status={payment.status} />
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <button
+                          type="button"
+                          onClick={() => setInvoicePayment(payment)}
+                          title="Print invoice"
+                          aria-label={`Print invoice ${payment.invoiceNo || payment.id}`}
+                          className="rounded-lg p-1.5 text-slate-500 transition hover:bg-indigo-50 hover:text-indigo-600"
+                        >
+                          <Printer size={16} />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+        <InvoiceModal
+          payment={invoicePayment}
+          settings={settings}
+          onClose={() => setInvoicePayment(null)}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       {/* Quick summary pills */}
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         {[
           ["Total Owners", counts.total, "text-slate-900"],
           ["Active & Verified", counts.active, "text-emerald-600"],
-          ["Pending KYC", counts.pending, "text-amber-600"],
           ["Suspended", counts.suspended, "text-rose-600"],
         ].map(([label, val, color]) => (
           <div
@@ -197,13 +769,13 @@ const Owners = () => {
           </select>
 
           <select
-            value={cityFilter}
-            onChange={(e) => setCityFilter(e.target.value)}
+            value={locationFilter}
+            onChange={(e) => setLocationFilter(e.target.value)}
             className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-700 outline-none focus:border-indigo-500"
           >
-            {cities.map((c) => (
+            {locations.map((c) => (
               <option key={c} value={c}>
-                {c === "All" ? "All Cities" : c}
+                {c === "All" ? "All Locations" : c}
               </option>
             ))}
           </select>
@@ -232,14 +804,13 @@ const Owners = () => {
       {/* Owners Table */}
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[780px] text-left">
+          <table className="w-full min-w-[700px] text-left">
             <thead className="bg-slate-50 text-xs font-semibold uppercase text-slate-500">
               <tr>
                 <th className="px-5 py-3.5">Owner</th>
-                <th className="px-5 py-3.5">City</th>
+                <th className="px-5 py-3.5">Address</th>
                 <th className="px-5 py-3.5">PGs</th>
-                <th className="px-5 py-3.5">Plan & Spend</th>
-                <th className="px-5 py-3.5">KYC</th>
+                <th className="px-5 py-3.5">Contact</th>
                 <th className="px-5 py-3.5">Status</th>
                 <th className="px-5 py-3.5 text-right">Actions</th>
               </tr>
@@ -248,7 +819,7 @@ const Owners = () => {
               {filteredOwners.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={7}
+                    colSpan={6}
                     className="px-5 py-12 text-center text-sm text-slate-500"
                   >
                     No PG owners match your filters.
@@ -270,21 +841,13 @@ const Owners = () => {
                       </button>
                     </td>
                     <td className="px-5 py-4 text-sm text-slate-700">
-                      {owner.city}
+                      {owner.address || owner.city || "—"}
                     </td>
                     <td className="px-5 py-4 text-sm font-semibold text-slate-900">
                       {owner.pgCount}
                     </td>
-                    <td className="px-5 py-4">
-                      <p className="text-sm font-semibold text-slate-800">
-                        {owner.planName}
-                      </p>
-                      <p className="text-xs text-slate-500">
-                        {formatINR(owner.monthlySpend)}/mo
-                      </p>
-                    </td>
-                    <td className="px-5 py-4">
-                      <StatusBadge status={owner.kycStatus} />
+                    <td className="px-5 py-4 text-sm font-semibold text-slate-900">
+                      {owner.phone}
                     </td>
                     <td className="px-5 py-4">
                       <StatusBadge status={owner.status} />
@@ -319,14 +882,6 @@ const Owners = () => {
                             <Ban size={16} />
                           </button>
                         )}
-                        <button
-                          type="button"
-                          onClick={() => deleteOwner(owner.id)}
-                          title="Delete owner"
-                          className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                        >
-                          <Trash2 size={16} />
-                        </button>
                       </div>
                     </td>
                   </tr>
@@ -342,130 +897,335 @@ const Owners = () => {
         open={modalOpen}
         onClose={() => setModalOpen(false)}
         title={editingId ? "Edit PG Owner" : "Add New PG Owner"}
-        subtitle="Onboard a PG operator and assign their initial SaaS plan"
+        subtitle={
+          editingId
+            ? "Update the owner’s contact and account details."
+            : "Add the owner’s details, then optionally choose a plan and payment status."
+        }
+        maxWidth="max-w-5xl"
       >
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
-                Full Name *
-              </label>
-              <input
-                type="text"
-                required
-                value={form.name}
-                onChange={(e) => setForm({ ...form, name: e.target.value })}
-                placeholder="e.g. Arjun Mehta"
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-indigo-500"
-              />
+        <form onSubmit={handleSubmit} className="space-y-5">
+          <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+            <div className="mb-5 flex items-center gap-3">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+                <UserRound size={19} />
+              </span>
+              <div>
+                <h2 className="font-bold text-slate-900">Owner details</h2>
+                <p className="text-xs text-slate-500">
+                  {editingId
+                    ? "Update primary contact and account status."
+                    : "Only the three contact fields are required."}
+                </p>
+              </div>
             </div>
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
-                Email Address *
-              </label>
-              <input
-                type="email"
-                required
-                value={form.email}
-                onChange={(e) => setForm({ ...form, email: e.target.value })}
-                placeholder="owner@pgstay.in"
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-indigo-500"
-              />
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label htmlFor="owner-name" className="mb-1.5 block text-xs font-semibold text-slate-700">
+                  Full Name *
+                </label>
+                <input
+                  id="owner-name"
+                  type="text"
+                  required
+                  value={form.name}
+                  onChange={(e) => setForm({ ...form, name: e.target.value })}
+                  placeholder="e.g. Arjun Mehta"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none transition focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-100"
+                />
+              </div>
+              <div>
+                <label htmlFor="owner-email" className="mb-1.5 block text-xs font-semibold text-slate-700">
+                  Email Address *
+                </label>
+                <input
+                  id="owner-email"
+                  type="email"
+                  required
+                  value={form.email}
+                  onChange={(e) => setForm({ ...form, email: e.target.value })}
+                  placeholder="owner@pgstay.in"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none transition focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-100"
+                />
+              </div>
+              <div>
+                <label htmlFor="owner-phone" className="mb-1.5 block text-xs font-semibold text-slate-700">
+                  Phone Number *
+                </label>
+                <input
+                  id="owner-phone"
+                  type="tel"
+                  required
+                  value={form.phone}
+                  onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                  placeholder="+91 98765 43210"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none transition focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-100"
+                />
+              </div>
+              {!editingId ? (
+                <div>
+                  <label htmlFor="owner-password" className="mb-1.5 block text-xs font-semibold text-slate-700">
+                    Password <span className="font-normal text-slate-400">Optional</span>
+                  </label>
+                  <input
+                    id="owner-password"
+                    type="password"
+                    autoComplete="new-password"
+                    minLength={8}
+                    value={form.password}
+                    onChange={(e) => setForm({ ...form, password: e.target.value })}
+                    placeholder="Leave blank to use phone number"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none transition focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-100"
+                  />
+                  <p className="mt-1 text-[11px] text-slate-500">
+                    Defaults to the phone number if left blank.
+                  </p>
+                </div>
+              ) : (
+                <div>
+                  <label htmlFor="owner-status" className="mb-1.5 block text-xs font-semibold text-slate-700">
+                    Account Status
+                  </label>
+                  <select
+                    id="owner-status"
+                    value={form.status}
+                    onChange={(e) => setForm({ ...form, status: e.target.value })}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-indigo-500"
+                  >
+                    <option value="Active">Active</option>
+                    <option value="Pending">Pending</option>
+                    <option value="Suspended">Suspended</option>
+                  </select>
+                </div>
+              )}
+              <div className="sm:col-span-2">
+                <label htmlFor="owner-address" className="mb-1.5 block text-xs font-semibold text-slate-700">
+                  Address <span className="font-normal text-slate-400">Optional</span>
+                </label>
+                <textarea
+                  id="owner-address"
+                  rows={2}
+                  value={form.address}
+                  onChange={(e) => setForm({ ...form, address: e.target.value })}
+                  placeholder="Street, locality, city, state"
+                  className="w-full resize-y rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none transition focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-100"
+                />
+              </div>
             </div>
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
-                Phone Number
-              </label>
-              <input
-                type="text"
-                value={form.phone}
-                onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                placeholder="+91 98765 43210"
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-indigo-500"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
-                Primary City *
-              </label>
-              <input
-                type="text"
-                required
-                value={form.city}
-                onChange={(e) => setForm({ ...form, city: e.target.value })}
-                placeholder="Bengaluru"
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-indigo-500"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
-                Subscription Plan
-              </label>
-              <select
-                value={form.planId}
-                onChange={(e) => setForm({ ...form, planId: e.target.value })}
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-500"
-              >
-                {plans.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name} ({formatINR(p.monthlyPrice)}/mo)
-                  </option>
+          </section>
+
+          {!editingId && (
+            <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+              <div className="mb-4 flex items-start justify-between gap-3">
+                <div>
+                  <h2 className="font-bold text-slate-900">Subscription plan</h2>
+                  <p className="mt-1 text-xs text-slate-500">
+                    Optional — you can add an owner now and assign a plan later.
+                  </p>
+                </div>
+                <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-semibold text-slate-600">
+                  OPTIONAL
+                </span>
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setForm({
+                      ...form,
+                      subscriptionTemplateId: "",
+                      paymentMode: "Paid",
+                      partialPaidAmount: "",
+                    })
+                  }
+                  className={`flex items-center justify-between rounded-xl border p-3.5 text-left transition ${
+                    !form.subscriptionTemplateId
+                      ? "border-indigo-500 bg-indigo-50/60 ring-1 ring-indigo-200"
+                      : "border-slate-200 hover:border-indigo-300"
+                  }`}
+                >
+                  <span>
+                    <span className="block text-sm font-semibold text-slate-800">No plan for now</span>
+                    <span className="mt-0.5 block text-xs text-slate-500">Owner can be subscribed later.</span>
+                  </span>
+                  {!form.subscriptionTemplateId && <CheckCircle size={17} className="shrink-0 text-indigo-600" />}
+                </button>
+                {activeSubscriptionTemplates.map((template) => (
+                  <label
+                    key={template.id}
+                    className={`block cursor-pointer rounded-xl border p-3.5 transition ${
+                      form.subscriptionTemplateId === template.id
+                        ? "border-indigo-500 bg-indigo-50/60 ring-1 ring-indigo-200"
+                        : "border-slate-200 hover:border-indigo-300"
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="owner-subscription-template"
+                      value={template.id}
+                      checked={form.subscriptionTemplateId === template.id}
+                      onChange={() =>
+                        setForm({
+                          ...form,
+                          subscriptionTemplateId: template.id,
+                          paymentMode: Number(template.amount) > 0 ? "Paid" : "Free",
+                          partialPaidAmount: "",
+                        })
+                      }
+                      className="sr-only"
+                    />
+                    <span className="flex items-start justify-between gap-3">
+                      <span>
+                        <span className="block text-sm font-semibold text-slate-900">{template.name}</span>
+                        <span className="mt-1 block text-xs text-slate-500">
+                          {template.cycle} · {template.durationDays} days
+                        </span>
+                      </span>
+                      <span className="text-sm font-bold text-indigo-700">{formatINR(template.amount)}</span>
+                    </span>
+                  </label>
                 ))}
-              </select>
+              </div>
+              {activeSubscriptionTemplates.length === 0 && (
+                <div className="mt-3 rounded-xl border border-dashed border-slate-300 p-3.5 text-xs text-slate-500">
+                  <span>No active plans are available. </span>
+                  <Link to="/subscriptions" className="font-semibold text-indigo-600 hover:text-indigo-700">
+                    Create a subscription template
+                  </Link>
+                </div>
+              )}
+            </section>
+          )}
+
+          <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+            <div className="mb-5 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+                  <CreditCard size={19} />
+                </span>
+                <div>
+                  <h2 className="font-bold text-slate-900">
+                    {editingId ? "Billing & internal notes" : "Payment method & billing"}
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    {!editingId && selectedTemplate
+                      ? `Plan total: ${formatINR(selectedTemplate.amount)} · Choose payment mode and optional billing details.`
+                      : !editingId
+                        ? "Optional GSTIN and onboarding notes. Select a plan above to record payment."
+                        : "Optional GSTIN and private onboarding notes."}
+                  </p>
+                </div>
+              </div>
             </div>
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
-                Account Status
-              </label>
-              <select
-                value={form.status}
-                onChange={(e) => setForm({ ...form, status: e.target.value })}
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-500"
-              >
-                <option value="Active">Active</option>
-                <option value="Pending">Pending</option>
-                <option value="Suspended">Suspended</option>
-              </select>
+
+            {!editingId && selectedTemplate && (
+              <div className="mb-5 space-y-4 border-b border-slate-100 pb-5">
+                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                  {[
+                    ["Paid", "Paid in full"],
+                    ["Unpaid", "Collect later"],
+                    ["Partially Paid", "Split payment"],
+                    ["Free", "Complimentary"],
+                  ].map(([mode, label]) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      disabled={Number(selectedTemplate.amount) <= 0 && mode !== "Free"}
+                      onClick={() => setForm({ ...form, paymentMode: mode })}
+                      className={`rounded-xl border px-3.5 py-2.5 text-left transition ${
+                        form.paymentMode === mode
+                          ? "border-indigo-500 bg-indigo-50/70 text-indigo-700 ring-1 ring-indigo-200"
+                          : "border-slate-200 bg-white text-slate-600 hover:border-indigo-300"
+                      } disabled:cursor-not-allowed disabled:opacity-40`}
+                    >
+                      <span className="block text-xs font-bold">{mode}</span>
+                      <span className="mt-0.5 block text-[11px]">{label}</span>
+                    </button>
+                  ))}
+                </div>
+
+                {form.paymentMode === "Partially Paid" && (
+                  <div className="max-w-xs">
+                    <label htmlFor="partial-payment" className="mb-1.5 block text-xs font-semibold text-slate-700">
+                      Amount paid now *
+                    </label>
+                    <div className="relative">
+                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-slate-500">₹</span>
+                      <input
+                        id="partial-payment"
+                        type="number"
+                        min="0.01"
+                        max={Number(selectedTemplate.amount) - 0.01}
+                        step="0.01"
+                        required
+                        value={form.partialPaidAmount}
+                        onChange={(e) => setForm({ ...form, partialPaidAmount: e.target.value })}
+                        className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-7 pr-3 text-sm outline-none focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-100"
+                      />
+                    </div>
+                    <p className="mt-1.5 text-[11px] text-slate-500">
+                      Remaining {formatINR(Math.max(0, Number(selectedTemplate.amount) - (Number(form.partialPaidAmount) || 0)))} will be added as pending.
+                    </p>
+                  </div>
+                )}
+
+                <div className="rounded-xl bg-slate-50 px-3.5 py-2.5 text-xs leading-5 text-slate-600">
+                  {form.paymentMode === "Free"
+                    ? "The subscription will be complimentary with a ₹0 plan amount and no payment transaction."
+                    : form.paymentMode === "Unpaid"
+                      ? "The full plan amount will be recorded as pending in transaction history."
+                      : form.paymentMode === "Partially Paid"
+                        ? "The amount paid now and the remaining pending balance will both appear in transaction history."
+                        : "The full plan amount will be recorded as paid in transaction history."}
+                </div>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label htmlFor="owner-gstin" className="mb-1.5 block text-xs font-semibold text-slate-700">
+                  GSTIN <span className="font-normal text-slate-400">Optional</span>
+                </label>
+                <input
+                  id="owner-gstin"
+                  type="text"
+                  value={form.gstin}
+                  onChange={(e) => setForm({ ...form, gstin: e.target.value })}
+                  placeholder="29ABCDE1234F1Z5"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none transition focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-100"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="owner-notes"
+                  className="mb-1.5 block text-xs font-semibold text-slate-700"
+                >
+                  Internal Notes{" "}
+                  <span className="font-normal text-slate-400">Optional</span>
+                </label>
+                <textarea
+                  id="owner-notes"
+                  rows={2}
+                  value={form.notes}
+                  onChange={(e) => setForm({ ...form, notes: e.target.value })}
+                  placeholder="Add private onboarding notes..."
+                  className="w-full resize-y rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none transition focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-100"
+                />
+              </div>
             </div>
-          </div>
+          </section>
 
-          <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">
-              GSTIN (Optional)
-            </label>
-            <input
-              type="text"
-              value={form.gstin}
-              onChange={(e) => setForm({ ...form, gstin: e.target.value })}
-              placeholder="29ABCDE1234F1Z5"
-              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-indigo-500"
-            />
-          </div>
-
-          <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">
-              Internal Notes
-            </label>
-            <textarea
-              rows={2}
-              value={form.notes}
-              onChange={(e) => setForm({ ...form, notes: e.target.value })}
-              placeholder="KYC comments or onboarding notes..."
-              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-indigo-500"
-            />
-          </div>
-
-          <div className="flex justify-end gap-2 pt-2">
+          <div className="flex flex-col-reverse gap-2 border-t border-slate-200 pt-5 sm:flex-row sm:justify-end">
             <button
               type="button"
               onClick={() => setModalOpen(false)}
-              className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+              className="rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
+              className="rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700"
             >
               {editingId ? "Save Changes" : "Create Owner"}
             </button>
@@ -473,116 +1233,6 @@ const Owners = () => {
         </form>
       </Modal>
 
-      {/* Owner Details Drawer */}
-      <SlideOver
-        open={Boolean(selectedOwner)}
-        onClose={() => setSelectedOwnerId(null)}
-        title={selectedOwner?.name || ""}
-        subtitle={`Owner ID: ${selectedOwner?.id || ""} · Joined ${formatDate(
-          selectedOwner?.joinedAt
-        )}`}
-      >
-        {selectedOwner && (
-          <div className="space-y-6">
-            <div className="flex flex-wrap items-center gap-2">
-              <StatusBadge status={selectedOwner.status} />
-              <StatusBadge status={selectedOwner.kycStatus} />
-              <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">
-                {selectedOwner.planName}
-              </span>
-            </div>
-
-            <div className="space-y-2.5 rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm">
-              <div className="flex items-center gap-2.5 text-slate-700">
-                <Mail size={15} className="text-slate-400" />
-                <span>{selectedOwner.email}</span>
-              </div>
-              <div className="flex items-center gap-2.5 text-slate-700">
-                <Phone size={15} className="text-slate-400" />
-                <span>{selectedOwner.phone || "Not provided"}</span>
-              </div>
-              <div className="flex items-center gap-2.5 text-slate-700">
-                <MapPin size={15} className="text-slate-400" />
-                <span>{selectedOwner.city}</span>
-              </div>
-              {selectedOwner.gstin && (
-                <div className="pt-1 text-xs text-slate-500">
-                  GSTIN: <span className="font-semibold text-slate-700">{selectedOwner.gstin}</span>
-                </div>
-              )}
-            </div>
-
-            {selectedOwner.notes && (
-              <div>
-                <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-                  Admin Notes
-                </h4>
-                <p className="mt-1.5 text-sm text-slate-600">{selectedOwner.notes}</p>
-              </div>
-            )}
-
-            <div>
-              <h4 className="mb-2.5 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-400">
-                <Building2 size={14} /> Linked PG Buildings ({selectedOwnerPgs.length})
-              </h4>
-              {selectedOwnerPgs.length === 0 ? (
-                <p className="rounded-xl border border-dashed border-slate-200 p-4 text-xs text-slate-500">
-                  No PG buildings registered under this owner yet.
-                </p>
-              ) : (
-                <div className="space-y-2">
-                  {selectedOwnerPgs.map((pg) => (
-                    <div
-                      key={pg.id}
-                      className="flex items-center justify-between rounded-xl border border-slate-200 p-3"
-                    >
-                      <div>
-                        <p className="text-sm font-semibold text-slate-900">
-                          {pg.name}
-                        </p>
-                        <p className="text-xs text-slate-500">
-                          {pg.occupiedBeds}/{pg.totalBeds} beds · {pg.type}
-                        </p>
-                      </div>
-                      <StatusBadge status={pg.status} />
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-4">
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedOwnerId(null);
-                  openEditModal(selectedOwner);
-                }}
-                className="flex-1 rounded-xl border border-slate-200 px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-              >
-                Edit Profile
-              </button>
-              {selectedOwner.status !== "Active" ? (
-                <button
-                  type="button"
-                  onClick={() => setOwnerStatus(selectedOwner.id, "Active")}
-                  className="flex-1 rounded-xl bg-emerald-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
-                >
-                  Approve & Activate
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setOwnerStatus(selectedOwner.id, "Suspended")}
-                  className="flex-1 rounded-xl bg-rose-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-rose-700"
-                >
-                  Suspend Owner
-                </button>
-              )}
-            </div>
-          </div>
-        )}
-      </SlideOver>
     </div>
   );
 };

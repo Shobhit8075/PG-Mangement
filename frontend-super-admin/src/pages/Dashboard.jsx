@@ -26,7 +26,6 @@ const Dashboard = () => {
     subscriptions,
     payments,
     setOwnerStatus,
-    setPgStatus,
   } = useAdmin();
 
   const [timeframe, setTimeframe] = useState("7m");
@@ -60,7 +59,6 @@ const Dashboard = () => {
   const subscriptionBreakdown = useMemo(() => {
     const active = subscriptions.filter((s) => s.status === "Active").length;
     const trial = subscriptions.filter((s) => s.status === "Trial").length;
-    const pending = subscriptions.filter((s) => s.status === "Pending").length;
     const expired = subscriptions.filter(
       (s) => s.status === "Expired" || s.status === "Cancelled"
     ).length;
@@ -70,7 +68,6 @@ const Dashboard = () => {
       segments: [
         { label: "Active", value: active, color: "bg-indigo-600", stroke: "#4f46e5" },
         { label: "Trial", value: trial, color: "bg-emerald-500", stroke: "#10b981" },
-        { label: "Pending", value: pending, color: "bg-amber-400", stroke: "#fbbf24" },
         { label: "Expired", value: expired, color: "bg-slate-300", stroke: "#cbd5e1" },
       ],
     };
@@ -83,20 +80,11 @@ const Dashboard = () => {
         kind: "Owner",
         id: o.id,
         title: o.name,
-        subtitle: `${o.city} · ${o.email}`,
+        subtitle: `${o.address || o.city || "Address not provided"} · ${o.email}`,
         date: o.joinedAt,
       }));
-    const pendingPgsList = pgs
-      .filter((p) => p.status === "Pending Review")
-      .map((p) => ({
-        kind: "PG",
-        id: p.id,
-        title: p.name,
-        subtitle: `${p.area}, ${p.city} · ${p.totalBeds} beds`,
-        date: p.createdAt,
-      }));
-    return [...pendingPgsList, ...pendingOwnersList];
-  }, [owners, pgs]);
+    return pendingOwnersList;
+  }, [owners]);
 
   const chartData =
     timeframe === "1y" ? revenueSeriesYear : revenueSeries7Months;
@@ -119,7 +107,6 @@ const Dashboard = () => {
           change={`${stats.approvedPgs} approved · ${stats.occupancyRate}% bed occupancy`}
           icon={Building2}
           color="bg-purple-50 text-purple-600"
-          onClick={() => navigate("/pg-management")}
         />
         <StatCard
           title="Collected Revenue"
@@ -213,7 +200,7 @@ const Dashboard = () => {
             <div>
               <h2 className="font-bold text-slate-900">Pending Approvals</h2>
               <p className="mt-0.5 text-xs text-slate-500">
-                KYC & property verifications requiring action
+                Owner KYC reviews requiring action
               </p>
             </div>
             <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700">
@@ -228,7 +215,7 @@ const Dashboard = () => {
                 All caught up!
               </p>
               <p className="text-xs text-slate-500">
-                No pending owner or PG verifications.
+                No pending owner verifications.
               </p>
             </div>
           ) : (
@@ -255,11 +242,7 @@ const Dashboard = () => {
                     </span>
                     <button
                       type="button"
-                      onClick={() =>
-                        item.kind === "Owner"
-                          ? setOwnerStatus(item.id, "Active")
-                          : setPgStatus(item.id, "Approved")
-                      }
+                      onClick={() => setOwnerStatus(item.id, "Active")}
                       className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-indigo-700"
                     >
                       Approve
@@ -304,7 +287,7 @@ const Dashboard = () => {
               <thead className="bg-slate-50 text-xs font-semibold uppercase text-slate-500">
                 <tr>
                   <th className="px-5 py-3.5">Owner</th>
-                  <th className="px-5 py-3.5">City & PGs</th>
+                  <th className="px-5 py-3.5">Address & PGs</th>
                   <th className="px-5 py-3.5">Plan</th>
                   <th className="px-5 py-3.5">Status</th>
                 </tr>
@@ -323,13 +306,15 @@ const Dashboard = () => {
                       <p className="text-xs text-slate-500">{owner.email}</p>
                     </td>
                     <td className="px-5 py-3.5 text-sm text-slate-600">
-                      <p className="font-medium text-slate-800">{owner.city}</p>
+                      <p className="font-medium text-slate-800">
+                        {owner.address || owner.city || "Address not provided"}
+                      </p>
                       <p className="text-xs text-slate-500">
                         {owner.pgCount} {owner.pgCount === 1 ? "property" : "properties"}
                       </p>
                     </td>
                     <td className="px-5 py-3.5 text-sm font-medium text-slate-700">
-                      {owner.planName}
+                      {owner.planName || "No plan assigned"}
                     </td>
                     <td className="px-5 py-3.5">
                       <StatusBadge status={owner.status} />

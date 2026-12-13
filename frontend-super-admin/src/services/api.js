@@ -12,7 +12,8 @@ export const apiClient = axios.create({
 
 apiClient.interceptors.request.use((config) => {
   const token = localStorage.getItem("stayease_admin_token");
-  if (token) {
+  const isOwnerRequest = config.url?.startsWith("/api/owner/");
+  if (token && !isOwnerRequest) {
     config.headers.Authorization = `Bearer ${token}`;
   }
   return config;
@@ -21,6 +22,9 @@ apiClient.interceptors.request.use((config) => {
 export const superAdminApi = {
   login: (credentials) => apiClient.post("/api/super-admin/auth/login", credentials),
   getMe: () => apiClient.get("/api/super-admin/auth/me"),
+  updateMe: (payload) => apiClient.patch("/api/super-admin/auth/me", payload),
+  changeMyPassword: (payload) =>
+    apiClient.patch("/api/super-admin/auth/me/password", payload),
   getDashboardSummary: () => apiClient.get("/api/super-admin/dashboard"),
 
   getOwners: (params) => apiClient.get("/api/super-admin/owners", { params }),
@@ -28,17 +32,17 @@ export const superAdminApi = {
   updateOwner: (id, payload) => apiClient.patch(`/api/super-admin/owners/${id}`, payload),
   deleteOwner: (id) => apiClient.delete(`/api/super-admin/owners/${id}`),
 
-  getPgs: (params) => apiClient.get("/api/super-admin/pgs", { params }),
-  createPg: (payload) => apiClient.post("/api/super-admin/pgs", payload),
-  updatePg: (id, payload) => apiClient.patch(`/api/super-admin/pgs/${id}`, payload),
-  deletePg: (id) => apiClient.delete(`/api/super-admin/pgs/${id}`),
-
   getPlans: () => apiClient.get("/api/super-admin/plans"),
   createPlan: (payload) => apiClient.post("/api/super-admin/plans", payload),
   updatePlan: (id, payload) => apiClient.patch(`/api/super-admin/plans/${id}`, payload),
 
   getSubscriptions: (params) => apiClient.get("/api/super-admin/subscriptions", { params }),
-  createSubscription: (payload) => apiClient.post("/api/super-admin/subscriptions", payload),
+  getSubscriptionTemplates: () =>
+    apiClient.get("/api/super-admin/subscription-templates"),
+  createSubscriptionTemplate: (payload) =>
+    apiClient.post("/api/super-admin/subscription-templates", payload),
+  updateSubscriptionTemplate: (id, payload) =>
+    apiClient.patch(`/api/super-admin/subscription-templates/${id}`, payload),
   updateSubscription: (id, payload) =>
     apiClient.patch(`/api/super-admin/subscriptions/${id}`, payload),
   deleteSubscription: (id) => apiClient.delete(`/api/super-admin/subscriptions/${id}`),
@@ -56,6 +60,16 @@ export const superAdminApi = {
   getSettings: () => apiClient.get("/api/super-admin/settings"),
   updateSettings: (payload) => apiClient.put("/api/super-admin/settings", payload),
   resetDemo: () => apiClient.post("/api/super-admin/reset-demo"),
+
+};
+
+export const ownerApi = {
+  login: (identifier, password) =>
+    apiClient.post("/api/owner/auth/login", { identifier, password }),
+  getMe: (token) =>
+    apiClient.get("/api/owner/auth/me", {
+      headers: { Authorization: `Bearer ${token}` },
+    }),
 };
 
 export default apiClient;

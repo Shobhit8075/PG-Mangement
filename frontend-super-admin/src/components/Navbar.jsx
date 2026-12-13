@@ -7,7 +7,6 @@ import {
   Settings,
   RotateCcw,
   CheckCheck,
-  Building2,
   Users,
   IndianRupee,
   ShieldCheck,
@@ -20,8 +19,8 @@ import { formatINR } from "../utils/formatters";
 const Navbar = () => {
   const navigate = useNavigate();
   const {
+    currentUser,
     owners,
-    pgs,
     payments,
     notifications,
     markNotificationRead,
@@ -39,7 +38,10 @@ const Navbar = () => {
   const notifRef = useRef(null);
   const profileRef = useRef(null);
 
-  const unreadCount = notifications.filter((n) => n.unread).length;
+  const visibleNotifications = notifications.filter(
+    (item) => item.route !== "/pg-management"
+  );
+  const unreadCount = visibleNotifications.filter((item) => item.unread).length;
 
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -66,7 +68,7 @@ const Navbar = () => {
 
   const searchResults = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return { owners: [], pgs: [], payments: [] };
+    if (!q) return { owners: [], payments: [] };
 
     return {
       owners: owners
@@ -74,15 +76,7 @@ const Navbar = () => {
           (o) =>
             o.name.toLowerCase().includes(q) ||
             o.email.toLowerCase().includes(q) ||
-            o.city.toLowerCase().includes(q)
-        )
-        .slice(0, 4),
-      pgs: pgs
-        .filter(
-          (p) =>
-            p.name.toLowerCase().includes(q) ||
-            p.city.toLowerCase().includes(q) ||
-            p.area.toLowerCase().includes(q)
+            (o.address || o.city || "").toLowerCase().includes(q)
         )
         .slice(0, 4),
       payments: payments
@@ -93,9 +87,11 @@ const Navbar = () => {
         )
         .slice(0, 3),
     };
-  }, [searchQuery, owners, pgs, payments]);
+  }, [searchQuery, owners, payments]);
 
-  const initials = (settings.adminName || "SA")
+  const adminName = currentUser?.name || settings.adminName || "Super Admin";
+  const adminEmail = currentUser?.email || settings.adminEmail || "";
+  const initials = adminName
     .split(" ")
     .map((part) => part[0])
     .join("")
@@ -188,7 +184,7 @@ const Navbar = () => {
                 </div>
 
                 <div className="max-h-80 divide-y divide-slate-100 overflow-y-auto">
-                  {notifications.map((item) => (
+                  {visibleNotifications.map((item) => (
                     <button
                       key={item.id}
                       type="button"
@@ -230,7 +226,7 @@ const Navbar = () => {
               </div>
               <div className="hidden text-left sm:block">
                 <p className="text-xs font-semibold text-slate-800">
-                  {settings.adminName}
+                  {adminName}
                 </p>
                 <p className="text-[11px] text-slate-500">Super Admin</p>
               </div>
@@ -240,12 +236,24 @@ const Navbar = () => {
               <div className="absolute right-0 mt-2 w-56 overflow-hidden rounded-2xl border border-slate-200 bg-white py-1.5 shadow-xl">
                 <div className="border-b border-slate-100 px-4 py-2.5">
                   <p className="text-xs font-bold text-slate-900">
-                    {settings.adminName}
+                    {adminName}
                   </p>
                   <p className="truncate text-[11px] text-slate-500">
-                    {settings.adminEmail}
+                    {adminEmail}
                   </p>
                 </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setProfileOpen(false);
+                    navigate("/profile");
+                  }}
+                  className="flex w-full items-center gap-2.5 px-4 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  <ShieldCheck size={15} />
+                  My Profile
+                </button>
 
                 <button
                   type="button"
@@ -294,7 +302,7 @@ const Navbar = () => {
         open={searchOpen}
         onClose={() => setSearchOpen(false)}
         title="Quick Search"
-        subtitle="Jump directly to PG owners, properties, or invoices"
+        subtitle="Jump directly to PG owners or invoices"
         maxWidth="max-w-xl"
       >
         <div className="space-y-4">
@@ -308,7 +316,7 @@ const Navbar = () => {
               autoFocus
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Type an owner name, PG city, or invoice ID..."
+              placeholder="Type an owner name, city, or invoice ID..."
               className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm text-slate-900 outline-none focus:border-indigo-500 focus:bg-white"
             />
           </div>
@@ -317,8 +325,7 @@ const Navbar = () => {
             <div className="grid grid-cols-2 gap-2 text-xs">
               {[
                 ["Manage PG Owners", "/owners"],
-                ["Verify PG Buildings", "/pg-management"],
-                ["Subscription Plans", "/plans"],
+                ["Subscriptions", "/subscriptions"],
                 ["Payments & Invoices", "/payments"],
               ].map(([label, path]) => (
                 <button
@@ -359,32 +366,6 @@ const Navbar = () => {
                 </div>
               )}
 
-              {searchResults.pgs.length > 0 && (
-                <div>
-                  <p className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-400 uppercase">
-                    <Building2 size={13} /> PG Properties
-                  </p>
-                  <div className="space-y-1">
-                    {searchResults.pgs.map((pg) => (
-                      <button
-                        key={pg.id}
-                        type="button"
-                        onClick={() => handleGoTo("/pg-management")}
-                        className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left hover:bg-slate-50"
-                      >
-                        <div>
-                          <p className="text-sm font-semibold text-slate-800">{pg.name}</p>
-                          <p className="text-xs text-slate-500">
-                            {pg.area}, {pg.city}
-                          </p>
-                        </div>
-                        <StatusBadge status={pg.status} />
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-
               {searchResults.payments.length > 0 && (
                 <div>
                   <p className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-400 uppercase">
@@ -414,7 +395,6 @@ const Navbar = () => {
               )}
 
               {!searchResults.owners.length &&
-                !searchResults.pgs.length &&
                 !searchResults.payments.length && (
                   <p className="py-6 text-center text-sm text-slate-500">
                     No matching records for &ldquo;{searchQuery}&rdquo;

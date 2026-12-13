@@ -2,16 +2,14 @@ import { NavLink } from "react-router-dom";
 import {
   LayoutDashboard,
   Users,
-  Building2,
-  CreditCard,
+  Crown,
   Menu,
 } from "lucide-react";
 
 const items = [
   { name: "Home", path: "/", icon: LayoutDashboard },
   { name: "Owners", path: "/owners", icon: Users },
-  { name: "PGs", path: "/pg-management", icon: Building2 },
-  { name: "Plans", path: "/plans", icon: CreditCard },
+  { name: "Subscriptions", path: "/subscriptions", icon: Crown },
   { name: "More", path: "/more", icon: Menu },
 ];
 

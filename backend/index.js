@@ -4,6 +4,7 @@ const dotenv = require("dotenv");
 const mongoose = require("mongoose");
 const connectDB = require("./config/db");
 const superAdminRoutes = require("./routes/superAdminRoutes");
+const ownerRoutes = require("./routes/ownerRoutes");
 const { seedIfEmpty } = require("./services/seedSuperAdmin");
 
 dotenv.config();
@@ -21,6 +22,7 @@ app.get("/", (_req, res) => {
 });
 
 app.use("/api/super-admin", superAdminRoutes);
+app.use("/api/owner", ownerRoutes);
 
 const startServer = async () => {
   await connectDB();

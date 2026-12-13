@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import Navbar from "../components/Navbar";
 import BottomNavbar from "../components/BottomNavbar";
@@ -8,11 +9,10 @@ import { useAdmin } from "../context/adminStore";
 const PAGE_DESCRIPTIONS = {
   "/": "Real-time overview of PG owners, buildings, and platform revenue.",
   "/owners": "Verify KYC, manage subscriptions, and oversee PG owner accounts.",
-  "/pg-management": "Inspect, approve, and monitor PG properties and bed occupancy.",
-  "/plans": "Configure SaaS subscription tiers, pricing, and bed limits.",
   "/subscriptions": "Track active owner plans, renewals, trials, and expirations.",
   "/payments": "Monitor subscription collections, platform commissions, and GST invoices.",
   "/reports": "Analyze city growth, occupancy trends, and export financial reports.",
+  "/profile": "View and update your Super Admin account profile.",
   "/settings": "Configure platform branding, tax rules, payment gateways, and security.",
   "/more": "Quick access to billing, administration, and platform controls.",
 };
@@ -20,6 +20,10 @@ const PAGE_DESCRIPTIONS = {
 const AdminLayout = () => {
   const location = useLocation();
   const { settings } = useAdmin();
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [location.pathname]);
 
   const pageName =
     location.pathname === "/"

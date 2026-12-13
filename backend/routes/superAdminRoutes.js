@@ -11,6 +11,8 @@ router.post("/auth/login", ctrl.login);
 router.use(requireSuperAdmin);
 
 router.get("/auth/me", ctrl.getMe);
+router.patch("/auth/me", ctrl.updateMe);
+router.patch("/auth/me/password", ctrl.changeMyPassword);
 router.get("/dashboard", ctrl.getDashboardSummary);
 
 // Owners
@@ -19,12 +21,6 @@ router.post("/owners", ctrl.createOwner);
 router.patch("/owners/:id", ctrl.updateOwner);
 router.delete("/owners/:id", ctrl.deleteOwner);
 
-// PG Buildings
-router.get("/pgs", ctrl.getPgs);
-router.post("/pgs", ctrl.createPg);
-router.patch("/pgs/:id", ctrl.updatePg);
-router.delete("/pgs/:id", ctrl.deletePg);
-
 // Plans
 router.get("/plans", ctrl.getPlans);
 router.post("/plans", ctrl.createPlan);
@@ -32,7 +28,9 @@ router.patch("/plans/:id", ctrl.updatePlan);
 
 // Subscriptions
 router.get("/subscriptions", ctrl.getSubscriptions);
-router.post("/subscriptions", ctrl.createSubscription);
+router.get("/subscription-templates", ctrl.getSubscriptionTemplates);
+router.post("/subscription-templates", ctrl.createSubscriptionTemplate);
+router.patch("/subscription-templates/:id", ctrl.updateSubscriptionTemplate);
 router.patch("/subscriptions/:id", ctrl.updateSubscription);
 router.delete("/subscriptions/:id", ctrl.deleteSubscription);
 

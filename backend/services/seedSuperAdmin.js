@@ -2,6 +2,7 @@ const Owner = require("../models/Owner");
 const PgBuilding = require("../models/PgBuilding");
 const Plan = require("../models/Plan");
 const Subscription = require("../models/Subscription");
+const SubscriptionTemplate = require("../models/SubscriptionTemplate");
 const Payment = require("../models/Payment");
 const Staff = require("../models/Staff");
 const Notification = require("../models/Notification");
@@ -552,15 +553,6 @@ const SEED_PAYMENTS = [
 
 const SEED_NOTIFICATIONS = [
   {
-    code: "NTF-1",
-    title: "2 PG Properties awaiting verification",
-    message:
-      "Royal Residency (Hyderabad) and Urban Stays (Gurugram) submitted KYC docs.",
-    time: "12 mins ago",
-    unread: true,
-    route: "/pg-management",
-  },
-  {
     code: "NTF-2",
     title: "Payment failed for Blue Lotus PG",
     message: "Auto-renewal charge of ₹1,999 failed due to card expiry.",
@@ -607,15 +599,20 @@ const getSeedStaff = () => {
 };
 
 const seedIfEmpty = async () => {
-  await Staff.updateMany(
-    { role: { $ne: "Super Admin" }, status: { $ne: "Inactive" } },
-    { $set: { status: "Inactive" } }
-  );
+  const superAdmin = await Staff.findOne({ role: "Super Admin" }).sort({
+    createdAt: 1,
+    _id: 1,
+  });
+  if (superAdmin) {
+    await Staff.deleteMany({ _id: { $ne: superAdmin._id } });
+  } else {
+    await Staff.deleteMany({});
+    await Staff.insertMany(getSeedStaff());
+  }
 
-  const [ownerCount, planCount, staffCount, settingsCount] = await Promise.all([
+  const [ownerCount, planCount, settingsCount] = await Promise.all([
     Owner.countDocuments(),
     Plan.countDocuments(),
-    Staff.countDocuments(),
     PlatformSettings.countDocuments(),
   ]);
 
@@ -626,7 +623,6 @@ const seedIfEmpty = async () => {
     await Subscription.insertMany(SEED_SUBSCRIPTIONS);
   }
   if ((await Payment.countDocuments()) === 0) await Payment.insertMany(SEED_PAYMENTS);
-  if (staffCount === 0) await Staff.insertMany(getSeedStaff());
   if ((await Notification.countDocuments()) === 0) {
     await Notification.insertMany(SEED_NOTIFICATIONS);
   }
@@ -641,6 +637,7 @@ const resetSeedData = async () => {
     PgBuilding.deleteMany({}),
     Plan.deleteMany({}),
     Subscription.deleteMany({}),
+    SubscriptionTemplate.deleteMany({}),
     Payment.deleteMany({}),
     Staff.deleteMany({}),
     Notification.deleteMany({}),

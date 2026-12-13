@@ -320,14 +320,14 @@ const Setting = () => {
                 Super Admin Account & Data Controls
               </h3>
               <p className="text-xs text-slate-500">
-                Update primary admin profile and manage local demo state
+                Update platform display details and manage local demo state. Edit your account from My Profile.
               </p>
             </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  Admin Display Name
+                  Platform Admin Display Name
                 </label>
                 <input
                   type="text"
@@ -340,7 +340,7 @@ const Setting = () => {
               </div>
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  Admin Login Email
+                  Admin Contact Email
                 </label>
                 <input
                   type="email"

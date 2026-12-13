@@ -595,14 +595,6 @@ export const initialStaff = [
 
 export const initialNotifications = [
   {
-    id: "NTF-1",
-    title: "2 PG Properties awaiting verification",
-    message: "Royal Residency (Hyderabad) and Urban Stays (Gurugram) submitted KYC docs.",
-    time: "12 mins ago",
-    unread: true,
-    route: "/pg-management",
-  },
-  {
     id: "NTF-2",
     title: "Payment failed for Blue Lotus PG",
     message: "Auto-renewal charge of ₹1,999 failed due to card expiry.",

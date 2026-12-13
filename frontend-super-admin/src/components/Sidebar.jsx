@@ -2,8 +2,6 @@ import { NavLink } from "react-router-dom";
 import {
   LayoutDashboard,
   Users,
-  Building2,
-  CreditCard,
   Crown,
   IndianRupee,
   BarChart3,
@@ -16,7 +14,6 @@ const Sidebar = () => {
   const { owners, pgs, settings, apiConnected } = useAdmin();
 
   const pendingOwners = owners.filter((o) => o.status === "Pending").length;
-  const pendingPgs = pgs.filter((p) => p.status === "Pending Review").length;
 
   const navGroups = [
     {
@@ -32,18 +29,11 @@ const Sidebar = () => {
           icon: Users,
           badge: pendingOwners || null,
         },
-        {
-          name: "PG Buildings",
-          path: "/pg-management",
-          icon: Building2,
-          badge: pendingPgs || null,
-        },
       ],
     },
     {
       label: "Billing & Revenue",
       items: [
-        { name: "Plans", path: "/plans", icon: CreditCard },
         { name: "Subscriptions", path: "/subscriptions", icon: Crown },
         { name: "Payments", path: "/payments", icon: IndianRupee },
       ],
