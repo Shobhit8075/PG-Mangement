@@ -12,12 +12,14 @@ import {
   X,
 } from 'lucide-react';
 import api from '../api/client';
+import { useLanguage } from '../context/languageStore';
 
 const formatCurrency = (val) => `₹${Number(val || 0).toLocaleString('en-IN')}`;
 
 const PAYMENT_METHODS = ['UPI', 'Cash', 'Bank Transfer', 'Card'];
 
 const Ledger = () => {
+  const { t } = useLanguage();
   const navigate = useNavigate();
 
   const [entries, setEntries] = useState([]);
@@ -238,18 +240,18 @@ const Ledger = () => {
         className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:text-indigo-600"
       >
         <ArrowLeft className="h-4 w-4" />
-        Back
+        {t('Back')}
       </button>
 
       <header className="rounded-2xl bg-gradient-to-br from-indigo-600 to-indigo-700 p-5 text-white shadow-sm">
         <div className="flex items-center justify-between gap-3">
           <div>
             <p className="text-[11px] font-semibold tracking-wider text-indigo-200 uppercase">
-              Rent &amp; Fees
+              {t('Rent & Fees')}
             </p>
-            <h1 className="mt-0.5 text-xl font-bold tracking-tight">Ledger &amp; Payments</h1>
+            <h1 className="mt-0.5 text-xl font-bold tracking-tight">{t('Ledger & Payments')}</h1>
             <p className="mt-1 text-xs text-indigo-100/90">
-              Track rent dues, generate monthly invoices, and record fee collections.
+              {t('Track rent dues, generate monthly invoices, and record fee collections.')}
             </p>
           </div>
           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/15">
@@ -261,19 +263,19 @@ const Ledger = () => {
       {/* Summary Cards */}
       <div className="grid grid-cols-3 gap-2.5">
         <div className="rounded-2xl border border-slate-200 bg-white p-3">
-          <p className="text-[11px] font-medium text-slate-500">Collected</p>
+          <p className="text-[11px] font-medium text-slate-500">{t('Collected')}</p>
           <p className="mt-1 truncate text-base font-bold text-emerald-600">
             {formatCurrency(summary.totalCollected)}
           </p>
         </div>
         <div className="rounded-2xl border border-slate-200 bg-white p-3">
-          <p className="text-[11px] font-medium text-slate-500">Pending</p>
+          <p className="text-[11px] font-medium text-slate-500">{t('Pending')}</p>
           <p className="mt-1 truncate text-base font-bold text-amber-600">
             {formatCurrency(summary.pendingTotal)}
           </p>
         </div>
         <div className="rounded-2xl border border-slate-200 bg-white p-3">
-          <p className="text-[11px] font-medium text-slate-500">Today</p>
+          <p className="text-[11px] font-medium text-slate-500">{t('Today')}</p>
           <p className="mt-1 truncate text-base font-bold text-indigo-600">
             {formatCurrency(summary.todayCollected)}
           </p>
@@ -289,7 +291,7 @@ const Ledger = () => {
           className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100 disabled:opacity-60"
         >
           <CalendarPlus className="h-4 w-4" />
-          Generate Dues
+          {t('Generate Dues')}
         </button>
         <button
           type="button"
@@ -298,7 +300,7 @@ const Ledger = () => {
           className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-3 text-xs font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-50"
         >
           <Plus className="h-4 w-4" />
-          Record Entry
+          {t('Record Entry')}
         </button>
       </div>
 
@@ -310,7 +312,7 @@ const Ledger = () => {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search tenant, room, or title..."
+            placeholder={t('Search tenant, room, or title...')}
             className="h-10 w-full rounded-xl border border-slate-200 bg-white pr-8 pl-9 text-xs text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none"
           />
           {search && (
@@ -336,7 +338,7 @@ const Ledger = () => {
                   : 'border border-slate-200 bg-white text-slate-600 hover:border-indigo-300'
               }`}
             >
-              {st}
+              {t(st)}
             </button>
           ))}
         </div>
@@ -344,29 +346,29 @@ const Ledger = () => {
 
       {toast && (
         <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-medium text-emerald-700">
-          {toast}
+          {t(toast)}
         </div>
       )}
 
       {error && (
         <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700">
-          {error}
+          {t(error)}
         </div>
       )}
 
       {loading ? (
         <div className="flex items-center justify-center rounded-2xl border border-slate-200 bg-white py-12 text-sm text-slate-500">
           <Loader2 className="mr-2 h-4 w-4 animate-spin text-indigo-600" />
-          Loading ledger...
+          {t('Loading ledger...')}
         </div>
       ) : entries.length === 0 ? (
         <div className="rounded-2xl border border-slate-200 bg-white px-6 py-10 text-center">
           <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600">
             <ReceiptIndianRupee className="h-5 w-5" />
           </div>
-          <p className="mt-3 text-sm font-bold text-slate-900">No ledger entries yet</p>
+          <p className="mt-3 text-sm font-bold text-slate-900">{t('No ledger entries yet')}</p>
           <p className="mt-1 text-xs text-slate-500">
-            Record a payment or generate monthly rent dues for your active residents.
+            {t('Record a payment or generate monthly rent dues for your active residents.')}
           </p>
         </div>
       ) : (
@@ -388,7 +390,7 @@ const Ledger = () => {
                       : 'bg-amber-50 text-amber-700'
                   }`}
                 >
-                  {entry.status}
+                  {t(entry.status)}
                 </span>
               </div>
 
@@ -397,8 +399,8 @@ const Ledger = () => {
                   <p className="font-semibold text-slate-700">{entry.title}</p>
                   <p className="text-[11px] text-slate-500">
                     {entry.status === 'Paid'
-                      ? `Paid ${entry.paidDate} · ${entry.paymentMethod || 'UPI'}`
-                      : `Due: ${entry.dueDate}`}
+                      ? `${t('Paid')} ${entry.paidDate} · ${t(entry.paymentMethod || 'UPI')}`
+                      : `${t('Due')}: ${entry.dueDate}`}
                   </p>
                 </div>
                 <p className="text-sm font-bold text-slate-900">{formatCurrency(entry.amount)}</p>
@@ -417,13 +419,13 @@ const Ledger = () => {
                     className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg bg-emerald-600 text-xs font-semibold text-white transition hover:bg-emerald-700"
                   >
                     <CheckCircle2 className="h-3.5 w-3.5" />
-                    Collect Payment
+                    {t('Collect Payment')}
                   </button>
                   <button
                     type="button"
                     disabled={busy}
                     onClick={() => handleDeleteEntry(entry)}
-                    aria-label="Delete pending entry"
+                    aria-label={t('Delete pending entry')}
                     className="inline-flex h-8 w-9 items-center justify-center rounded-lg border border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-600 hover:text-white"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
@@ -442,7 +444,7 @@ const Ledger = () => {
           <div className="relative z-10 w-full rounded-t-3xl border-t border-slate-200 bg-white p-5 shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
-                <h2 className="text-base font-bold text-slate-900">Collect Payment</h2>
+                <h2 className="text-base font-bold text-slate-900">{t('Collect Payment')}</h2>
                 <p className="text-xs text-slate-500">
                   {collectTarget.tenantName} · {formatCurrency(collectTarget.amount)}
                 </p>
@@ -458,7 +460,7 @@ const Ledger = () => {
 
             <form onSubmit={handleCollectSubmit} className="mt-4 space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-700">Payment Method</label>
+                <label className="block text-xs font-semibold text-slate-700">{t('Payment Method')}</label>
                 <div className="mt-2 grid grid-cols-2 gap-2">
                   {PAYMENT_METHODS.map((method) => (
                     <button
@@ -471,19 +473,19 @@ const Ledger = () => {
                           : 'border-slate-200 text-slate-600 hover:border-indigo-300'
                       }`}
                     >
-                      {method}
+                      {t(method)}
                     </button>
                   ))}
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700">Notes (Optional)</label>
+                <label className="block text-xs font-semibold text-slate-700">{t('Notes')} ({t('Optional')})</label>
                 <input
                   type="text"
                   value={collectNotes}
                   onChange={(e) => setCollectNotes(e.target.value)}
-                  placeholder="Transaction ref / remarks"
+                  placeholder={t('Transaction ref / remarks')}
                   className="mt-1.5 h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs outline-none focus:border-indigo-500"
                 />
               </div>
@@ -493,7 +495,7 @@ const Ledger = () => {
                 disabled={busy}
                 className="h-11 w-full rounded-xl bg-emerald-600 text-sm font-semibold text-white transition hover:bg-emerald-700"
               >
-                {busy ? 'Recording...' : `Mark ${formatCurrency(collectTarget.amount)} Paid`}
+                {busy ? t('Recording...') : `${t('Mark as Paid')} ${formatCurrency(collectTarget.amount)}`}
               </button>
             </form>
           </div>
@@ -506,7 +508,7 @@ const Ledger = () => {
           <div onClick={() => !busy && setAddOpen(false)} className="fixed inset-0 bg-slate-900/45" />
           <div className="relative z-10 max-h-[90vh] w-full overflow-y-auto rounded-t-3xl border-t border-slate-200 bg-white p-5 shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h2 className="text-base font-bold text-slate-900">Record Rent / Fee Entry</h2>
+              <h2 className="text-base font-bold text-slate-900">{t('Record Rent / Fee Entry')}</h2>
               <button
                 type="button"
                 onClick={() => !busy && setAddOpen(false)}
@@ -520,14 +522,14 @@ const Ledger = () => {
               {tenants.length > 0 && (
                 <div>
                   <label className="block text-xs font-semibold text-slate-700">
-                    Select Resident (Optional)
+                    {t('Select Resident (Optional)')}
                   </label>
                   <select
                     value={entryForm.tenantId}
                     onChange={(e) => handleTenantSelect(e.target.value)}
                     className="mt-1 h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs outline-none focus:border-indigo-500"
                   >
-                    <option value="">Custom / Manual Tenant</option>
+                    <option value="">{t('Custom / Manual Tenant')}</option>
                     {tenants.map((t) => (
                       <option key={t.id} value={t.id}>
                         {t.name} (Room {t.roomNumber} · {t.pgName})
@@ -538,7 +540,7 @@ const Ledger = () => {
               )}
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700">PG Property *</label>
+                <label className="block text-xs font-semibold text-slate-700">{t('PG Property')} *</label>
                 <select
                   required
                   value={entryForm.pgId}
@@ -557,14 +559,14 @@ const Ledger = () => {
                 <input
                   type="text"
                   required
-                  placeholder="Tenant Name *"
+                  placeholder={`${t('Tenant Name')} *`}
                   value={entryForm.tenantName}
                   onChange={(e) => setEntryForm({ ...entryForm, tenantName: e.target.value })}
                   className="h-10 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs outline-none focus:border-indigo-500"
                 />
                 <input
                   type="text"
-                  placeholder="Room No."
+                  placeholder={t('Room No.')}
                   value={entryForm.roomNumber}
                   onChange={(e) => setEntryForm({ ...entryForm, roomNumber: e.target.value })}
                   className="h-10 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs outline-none focus:border-indigo-500"
@@ -575,7 +577,7 @@ const Ledger = () => {
                 <input
                   type="text"
                   required
-                  placeholder="Title (e.g. Monthly Rent)"
+                  placeholder={t('Title (e.g. Monthly Rent)')}
                   value={entryForm.title}
                   onChange={(e) => setEntryForm({ ...entryForm, title: e.target.value })}
                   className="h-10 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs outline-none focus:border-indigo-500"
@@ -584,7 +586,7 @@ const Ledger = () => {
                   type="number"
                   min="1"
                   required
-                  placeholder="Amount (₹) *"
+                  placeholder={`${t('Amount')} (₹) *`}
                   value={entryForm.amount}
                   onChange={(e) => setEntryForm({ ...entryForm, amount: e.target.value })}
                   className="h-10 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs outline-none focus:border-indigo-500"
@@ -597,8 +599,8 @@ const Ledger = () => {
                   onChange={(e) => setEntryForm({ ...entryForm, status: e.target.value })}
                   className="h-10 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs outline-none focus:border-indigo-500"
                 >
-                  <option value="Pending">Mark Pending Due</option>
-                  <option value="Paid">Already Paid</option>
+                  <option value="Pending">{t('Mark Pending Due')}</option>
+                  <option value="Paid">{t('Already Paid')}</option>
                 </select>
                 {entryForm.status === 'Paid' && (
                   <select
@@ -620,7 +622,7 @@ const Ledger = () => {
                 disabled={busy}
                 className="h-11 w-full rounded-xl bg-indigo-600 text-sm font-semibold text-white hover:bg-indigo-700"
               >
-                {busy ? 'Saving...' : 'Save Entry'}
+                {busy ? t('Saving...') : t('Save Entry')}
               </button>
             </form>
           </div>

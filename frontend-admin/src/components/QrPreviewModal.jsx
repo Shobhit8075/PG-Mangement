@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Check, Copy, Download, Loader2, X } from 'lucide-react';
 import { downloadQrDataUrl, generatePGQrCardDataUrl } from '../utils/qrCard';
+import { useLanguage } from '../context/languageStore';
 
 const QrPreviewModal = ({ pg, onClose, onDownloaded }) => {
+  const { t } = useLanguage();
   const [qrState, setQrState] = useState({ slug: '', dataUrl: '', formUrl: '', error: '' });
   const [copied, setCopied] = useState(false);
 
@@ -65,7 +67,7 @@ const QrPreviewModal = ({ pg, onClose, onDownloaded }) => {
             <h2 id="qr-modal-title" className="truncate text-base font-bold text-slate-900">
               {pg.name}
             </h2>
-            <p className="text-xs text-slate-500">Scan directly or download QR poster</p>
+            <p className="text-xs text-slate-500">{t('Scan directly or download QR poster')}</p>
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5">
@@ -73,8 +75,8 @@ const QrPreviewModal = ({ pg, onClose, onDownloaded }) => {
               type="button"
               onClick={handleDownload}
               disabled={loading || !qrState.dataUrl}
-              title="Download QR PNG"
-              aria-label="Download QR PNG"
+              title={t('Download QR PNG')}
+              aria-label={t('Download QR PNG')}
               className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-600 text-white transition hover:bg-indigo-700 disabled:opacity-50"
             >
               <Download className="h-4 w-4" />
@@ -82,7 +84,7 @@ const QrPreviewModal = ({ pg, onClose, onDownloaded }) => {
             <button
               type="button"
               onClick={onClose}
-              aria-label="Close QR preview"
+              aria-label={t('Close QR preview')}
               className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 text-slate-500 transition hover:bg-slate-50 hover:text-slate-900"
             >
               <X className="h-4 w-4" />
@@ -94,16 +96,16 @@ const QrPreviewModal = ({ pg, onClose, onDownloaded }) => {
           {loading ? (
             <div className="flex h-80 items-center justify-center rounded-2xl border border-slate-200 bg-white text-sm text-slate-500">
               <Loader2 className="mr-2 h-4 w-4 animate-spin text-indigo-600" />
-              Preparing QR card...
+              {t('Preparing QR card...')}
             </div>
           ) : qrState.error ? (
             <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-center text-xs text-rose-700">
-              {qrState.error}
+              {t(qrState.error)}
             </div>
           ) : (
             <img
               src={qrState.dataUrl}
-              alt={`${pg.name} QR Code Poster`}
+              alt={`${pg.name} ${t('QR Code Poster')}`}
               className="mx-auto w-full max-w-[320px] rounded-2xl shadow-sm"
             />
           )}
@@ -117,7 +119,7 @@ const QrPreviewModal = ({ pg, onClose, onDownloaded }) => {
               className="inline-flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-indigo-300"
             >
               {copied ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5 text-slate-500" />}
-              <span className="truncate">{copied ? 'Form Link Copied' : 'Copy Form Link'}</span>
+              <span className="truncate">{copied ? t('Form Link Copied') : t('Copy Form Link')}</span>
             </button>
 
             <button
@@ -126,7 +128,7 @@ const QrPreviewModal = ({ pg, onClose, onDownloaded }) => {
               className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-indigo-700"
             >
               <Download className="h-3.5 w-3.5" />
-              Save PNG
+              {t('Save PNG')}
             </button>
           </div>
         )}

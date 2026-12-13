@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useLanguage } from '../context/languageStore';
 
 const TABS = [
   { key: 'day', label: 'Day' },
@@ -17,6 +18,7 @@ const formatShortCurrency = (amount) => {
 };
 
 const CollectionChart = ({ chart = { day: [], week: [], month: [] } }) => {
+  const { t } = useLanguage();
   const [range, setRange] = useState('day');
   const [activeIdx, setActiveIdx] = useState(null);
 
@@ -33,9 +35,9 @@ const CollectionChart = ({ chart = { day: [], week: [], month: [] } }) => {
     <section className="rounded-2xl border border-slate-200 bg-white p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="text-base font-bold text-slate-900">Fee Collection</h3>
+          <h3 className="text-base font-bold text-slate-900">{t('Fee Collection')}</h3>
           <p className="text-xs text-slate-500">
-            Total ({range}):{' '}
+            {t('Total')} ({t(range)}):{' '}
             <span className="font-semibold text-indigo-600">{formatCurrency(total)}</span>
           </p>
         </div>
@@ -43,7 +45,7 @@ const CollectionChart = ({ chart = { day: [], week: [], month: [] } }) => {
         {/* Day / Week / Month Tabs */}
         <div
           role="tablist"
-          aria-label="Fee collection timeframe"
+          aria-label={t('Fee collection timeframe')}
           className="inline-flex rounded-xl bg-slate-100 p-1"
         >
           {TABS.map((tab) => {
@@ -61,7 +63,7 @@ const CollectionChart = ({ chart = { day: [], week: [], month: [] } }) => {
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                {tab.label}
+                {t(tab.label)}
               </button>
             );
           })}

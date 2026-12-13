@@ -1,5 +1,11 @@
 # React + Vite
 
+## Languages and easy-read mode
+
+The owner app supports English, Hinglish (Hindi written in Latin script), and Hindi. Owners can change the language from the header; the selection is saved in this browser. The login and public application pages also provide a language selector. Easy-read mode is on by default and can be changed from the login page or the owner menu.
+
+When adding interface text, use `useLanguage()` from `src/context/languageStore.js` and wrap the English source text with `t(...)`. Add its Hinglish and Hindi translations to `src/context/LanguageContext.jsx`.
+
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 
 Currently, two official plugins are available:

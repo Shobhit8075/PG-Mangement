@@ -12,12 +12,14 @@ import {
 import api from '../api/client';
 import { useAuth } from '../context/useAuth';
 import CollectionChart from '../components/CollectionChart';
+import { useLanguage } from '../context/languageStore';
 
 const formatCurrency = (amount) =>
   `₹${Number(amount || 0).toLocaleString('en-IN')}`;
 
 const Home = () => {
   const { admin } = useAuth();
+  const { t } = useLanguage();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -51,35 +53,35 @@ const Home = () => {
 
   const cards = [
     {
-      label: 'Available Rooms',
+      label: t('Available Rooms'),
       value: summary.availableRooms,
       icon: DoorOpen,
       tone: 'bg-indigo-50 text-indigo-600',
       to: '/rooms',
     },
     {
-      label: 'Available Beds',
+      label: t('Available Beds'),
       value: summary.availableBeds,
       icon: BedDouble,
       tone: 'bg-violet-50 text-violet-600',
       to: '/rooms',
     },
     {
-      label: "Today's Collected",
+      label: t("Today's Collected"),
       value: formatCurrency(summary.todayCollected),
       icon: IndianRupee,
       tone: 'bg-emerald-50 text-emerald-600',
       to: '/ledger',
     },
     {
-      label: 'To Collect Today',
+      label: t('To Collect Today'),
       value: formatCurrency(summary.todayToCollect),
       icon: Clock,
       tone: 'bg-amber-50 text-amber-600',
       to: '/ledger',
     },
     {
-      label: 'Pending Requests',
+      label: t('Pending Requests'),
       value: summary.pendingRequests,
       icon: FileText,
       tone: 'bg-rose-50 text-rose-600',
@@ -96,13 +98,13 @@ const Home = () => {
           <div>
             <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-semibold tracking-wider text-indigo-100 uppercase">
               <Sparkles className="h-3 w-3" />
-              Today&apos;s Snapshot
+              {t("Today's Snapshot")}
             </span>
             <h1 className="mt-2 text-xl font-bold tracking-tight">
-              Welcome, {admin?.name?.split(' ')[0] || 'Owner'}!
+              {t('Welcome')}, {admin?.name?.split(' ')[0] || t('Owner')}!
             </h1>
             <p className="mt-1 text-xs text-indigo-100/90">
-              Here&apos;s what needs your attention across your PGs today.
+              {t("Here's what needs your attention across your PGs today.")}
             </p>
           </div>
           {admin?.subscription?.planName && (
@@ -115,19 +117,19 @@ const Home = () => {
 
       {error && (
         <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700">
-          {error}
+          {t(error)}
         </div>
       )}
 
       {loading ? (
         <div className="flex items-center justify-center rounded-2xl border border-slate-200 bg-white py-12 text-sm text-slate-500">
           <Loader2 className="mr-2 h-4 w-4 animate-spin text-indigo-600" />
-          Loading today&apos;s overview...
+          {t("Loading today's overview...")}
         </div>
       ) : (
         <>
           {/* 5 Actionable Summary Cards */}
-          <section aria-label="Today's summary" className="grid grid-cols-2 gap-3">
+          <section aria-label={t("Today's summary")} className="grid grid-cols-2 gap-3">
             {cards.map((card) => {
               const Icon = card.icon;
               return (

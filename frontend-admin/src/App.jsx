@@ -12,14 +12,16 @@ import Applications from './pages/Applications';
 import Ledger from './pages/Ledger';
 import PublicApplication from './pages/PublicApplication';
 import Profile from './pages/Profile';
+import { useLanguage } from './context/languageStore';
 
 const AuthGate = ({ requireAuth }) => {
   const { admin, loading } = useAuth();
+  const { t } = useLanguage();
 
   if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-slate-100 text-sm font-medium text-slate-500">
-        Loading StayEase Owner...
+        {t('Loading StayEase Owner...')}
       </div>
     );
   }

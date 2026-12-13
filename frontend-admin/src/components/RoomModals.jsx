@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { AlertTriangle, BedDouble, DoorOpen, Loader2, Utensils, Wallet, X } from 'lucide-react';
 import { SharedRoomFields } from './RoomFields';
+import { useLanguage } from '../context/languageStore';
 
 const formatRoomLabel = (roomNumber) =>
   /room/i.test(String(roomNumber || '')) ? roomNumber : `Room ${roomNumber}`;
@@ -8,6 +9,7 @@ const formatRoomLabel = (roomNumber) =>
 const formatCurrency = (val) => `₹${Number(val || 0).toLocaleString('en-IN')}`;
 
 export const ViewRoomModal = ({ room, onClose }) => {
+  const { t } = useLanguage();
   if (!room) return null;
 
   return (
@@ -22,7 +24,7 @@ export const ViewRoomModal = ({ room, onClose }) => {
         <div className="flex items-center justify-between border-b border-slate-100 pb-3.5">
           <div>
             <p className="text-[11px] font-semibold tracking-wider text-indigo-600 uppercase">
-              Room Details
+              {t('Room Details')}
             </p>
             <h2 id="view-room-title" className="text-lg font-bold text-slate-900">
               {formatRoomLabel(room.roomNumber)}
@@ -31,7 +33,7 @@ export const ViewRoomModal = ({ room, onClose }) => {
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close room details"
+            aria-label={t('Close room details')}
             className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
           >
             <X className="h-5 w-5" />
@@ -41,37 +43,37 @@ export const ViewRoomModal = ({ room, onClose }) => {
         <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
           <div className="rounded-xl bg-slate-50 p-3">
             <dt className="flex items-center gap-1.5 text-xs text-slate-500">
-              <DoorOpen className="h-3.5 w-3.5 text-indigo-600" /> Room Type
+              <DoorOpen className="h-3.5 w-3.5 text-indigo-600" /> {t('Room Type')}
             </dt>
-            <dd className="mt-1 font-semibold text-slate-900">{room.roomType}</dd>
+            <dd className="mt-1 font-semibold text-slate-900">{t(room.roomType)}</dd>
           </div>
 
           <div className="rounded-xl bg-slate-50 p-3">
             <dt className="flex items-center gap-1.5 text-xs text-slate-500">
-              <BedDouble className="h-3.5 w-3.5 text-indigo-600" /> Occupancy
+              <BedDouble className="h-3.5 w-3.5 text-indigo-600" /> {t('Occupancy')}
             </dt>
             <dd className="mt-1 font-semibold text-slate-900">
-              {room.occupiedBeds || 0}/{room.bedCapacity} Beds
+              {room.occupiedBeds || 0}/{room.bedCapacity} {t('Beds')}
             </dd>
           </div>
 
           <div className="rounded-xl bg-slate-50 p-3">
             <dt className="flex items-center gap-1.5 text-xs text-slate-500">
-              <Wallet className="h-3.5 w-3.5 text-indigo-600" /> Room Rent Only
+              <Wallet className="h-3.5 w-3.5 text-indigo-600" /> {t('Room Rent Only')}
             </dt>
             <dd className="mt-1 font-semibold text-indigo-600">{formatCurrency(room.roomRentOnly)}</dd>
           </div>
 
           <div className="rounded-xl bg-slate-50 p-3">
             <dt className="flex items-center gap-1.5 text-xs text-slate-500">
-              <Utensils className="h-3.5 w-3.5 text-indigo-600" /> Food Rent
+              <Utensils className="h-3.5 w-3.5 text-indigo-600" /> {t('Food Rent')}
             </dt>
             <dd className="mt-1 font-semibold text-indigo-600">{formatCurrency(room.foodRent)}</dd>
           </div>
         </dl>
 
         <div className="mt-4">
-          <p className="text-xs font-semibold text-slate-700">Facilities</p>
+          <p className="text-xs font-semibold text-slate-700">{t('Facilities')}</p>
           {room.facilities?.length > 0 ? (
             <div className="mt-2 flex flex-wrap gap-1.5">
               {room.facilities.map((fac, idx) => (
@@ -84,7 +86,7 @@ export const ViewRoomModal = ({ room, onClose }) => {
               ))}
             </div>
           ) : (
-            <p className="mt-1 text-xs text-slate-400">No facilities selected.</p>
+            <p className="mt-1 text-xs text-slate-400">{t('No facilities selected.')}</p>
           )}
         </div>
 
@@ -93,7 +95,7 @@ export const ViewRoomModal = ({ room, onClose }) => {
           onClick={onClose}
           className="mt-6 h-11 w-full rounded-xl bg-indigo-600 text-sm font-semibold text-white transition hover:bg-indigo-700"
         >
-          Close
+          {t('Close')}
         </button>
       </div>
     </div>
@@ -118,6 +120,7 @@ export const EditRoomModal = ({
   }));
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const { t } = useLanguage();
 
   if (!room) return null;
 
@@ -144,7 +147,7 @@ export const EditRoomModal = ({
       return;
     }
     if (roomNumber !== room.roomNumber && existingRoomNumbers.has(roomNumber)) {
-      setError(`Room ${roomNumber} already exists in this PG.`);
+      setError('Room already exists in this PG.');
       return;
     }
     if (!Number.isInteger(bedCapacity) || bedCapacity < 1) {
@@ -193,12 +196,12 @@ export const EditRoomModal = ({
       >
         <div className="flex items-center justify-between border-b border-slate-100 pb-3.5">
           <h2 id="edit-room-title" className="text-base font-bold text-slate-900">
-            Edit {formatRoomLabel(room.roomNumber)}
+            {t('Edit')} {formatRoomLabel(room.roomNumber)}
           </h2>
           <button
             type="button"
             onClick={() => !saving && onClose()}
-            aria-label="Close edit modal"
+            aria-label={t('Close edit modal')}
             className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
           >
             <X className="h-5 w-5" />
@@ -211,13 +214,13 @@ export const EditRoomModal = ({
               role="alert"
               className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700"
             >
-              {error}
+              {t(error)}
             </div>
           )}
 
           <div>
             <label htmlFor="edit-room-number" className="block text-xs font-semibold text-slate-700">
-              Room Number
+              {t('Room Number')}
             </label>
             <input
               id="edit-room-number"
@@ -244,7 +247,7 @@ export const EditRoomModal = ({
               disabled={saving}
               className="h-10 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50"
             >
-              Cancel
+              {t('Cancel')}
             </button>
             <button
               type="submit"
@@ -254,10 +257,10 @@ export const EditRoomModal = ({
               {saving ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  Updating...
+                  {t('Updating...')}
                 </>
               ) : (
-                'Save Changes'
+                t('Save Changes')
               )}
             </button>
           </div>
@@ -270,6 +273,7 @@ export const EditRoomModal = ({
 export const DeleteRoomDialog = ({ room, onClose, onConfirm }) => {
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState('');
+  const { t } = useLanguage();
 
   if (!room) return null;
 
@@ -304,10 +308,10 @@ export const DeleteRoomDialog = ({ room, onClose, onConfirm }) => {
           </div>
           <div>
             <h2 id="delete-room-title" className="text-base font-bold text-slate-900">
-              Delete {formatRoomLabel(room.roomNumber)}?
+              {t('Delete')} {formatRoomLabel(room.roomNumber)}?
             </h2>
             <p className="mt-1 text-xs text-slate-500">
-              This will permanently remove {formatRoomLabel(room.roomNumber)} from this PG. Occupied rooms cannot be deleted.
+              {t('This will permanently remove this room from this PG. Occupied rooms cannot be deleted.')}
             </p>
           </div>
         </div>
@@ -317,7 +321,7 @@ export const DeleteRoomDialog = ({ room, onClose, onConfirm }) => {
             role="alert"
             className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700"
           >
-            {error}
+            {t(error)}
           </div>
         )}
 
@@ -328,7 +332,7 @@ export const DeleteRoomDialog = ({ room, onClose, onConfirm }) => {
             disabled={deleting}
             className="h-10 rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50"
           >
-            Cancel
+            {t('Cancel')}
           </button>
           <button
             type="button"
@@ -339,10 +343,10 @@ export const DeleteRoomDialog = ({ room, onClose, onConfirm }) => {
             {deleting ? (
               <>
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                Deleting...
+                {t('Deleting...')}
               </>
             ) : (
-              'Delete Room'
+              t('Delete Room')
             )}
           </button>
         </div>

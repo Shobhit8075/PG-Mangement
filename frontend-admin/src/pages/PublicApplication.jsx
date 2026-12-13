@@ -14,21 +14,24 @@ import {
 } from 'lucide-react';
 import api from '../api/client';
 import { useAuth } from '../context/useAuth';
+import { useLanguage } from '../context/languageStore';
+import { EasyReadToggle, LanguageSwitcher } from '../components/LanguageControls';
 
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 
-const AadhaarUploadBox = ({ id, label, file, previewUrl, onChange, onRemove }) => (
-  <div>
+const AadhaarUploadBox = ({ id, label, file, previewUrl, onChange, onRemove }) => {
+  const { t } = useLanguage();
+  return <div>
     <label htmlFor={id} className="block text-xs font-semibold text-slate-700">
-      {label} <span className="font-normal text-slate-400">(Optional)</span>
+      {t(label)} <span className="font-normal text-slate-400">({t('Optional')})</span>
     </label>
 
     {previewUrl ? (
       <div className="relative mt-1.5 overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
         <img
           src={previewUrl}
-          alt={label}
+          alt={t(label)}
           className="h-36 w-full object-cover"
         />
         <div className="flex items-center justify-between gap-2 border-t border-slate-200 bg-white px-3 py-2">
@@ -39,7 +42,7 @@ const AadhaarUploadBox = ({ id, label, file, previewUrl, onChange, onRemove }) =
             className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-50"
           >
             <Trash2 className="h-3.5 w-3.5" />
-            Remove
+            {t('Remove')}
           </button>
         </div>
       </div>
@@ -49,8 +52,8 @@ const AadhaarUploadBox = ({ id, label, file, previewUrl, onChange, onRemove }) =
         className="mt-1.5 flex h-28 cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-indigo-200 bg-slate-50 px-4 text-center transition hover:border-indigo-400 hover:bg-indigo-50/40"
       >
         <ImagePlus className="h-6 w-6 text-indigo-600" />
-        <span className="mt-1.5 text-xs font-semibold text-slate-800">Upload {label}</span>
-        <span className="mt-0.5 text-[11px] text-slate-500">JPG, PNG or WEBP (max 5 MB)</span>
+        <span className="mt-1.5 text-xs font-semibold text-slate-800">{t('Upload')} {t(label)}</span>
+        <span className="mt-0.5 text-[11px] text-slate-500">{t('JPG, PNG or WEBP (max 5 MB)')}</span>
       </label>
     )}
 
@@ -61,14 +64,15 @@ const AadhaarUploadBox = ({ id, label, file, previewUrl, onChange, onRemove }) =
       onChange={onChange}
       className="sr-only"
     />
-  </div>
-);
+  </div>;
+};
 
 const PublicApplication = () => {
   const { slug } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
   const { admin } = useAuth();
+  const { t } = useLanguage();
 
   const isAdminFlow = Boolean(admin && location.state?.fromAdmin);
   const returnTo = location.state?.returnTo || '/properties';
@@ -223,7 +227,7 @@ const PublicApplication = () => {
     return (
       <div className="flex min-h-screen items-center justify-center bg-slate-100 p-4 text-sm text-slate-500">
         <Loader2 className="mr-2 h-4 w-4 animate-spin text-indigo-600" />
-        Loading application form...
+        {t('Loading application form...')}
       </div>
     );
   }
@@ -232,8 +236,12 @@ const PublicApplication = () => {
     return (
       <div className="flex min-h-screen items-center justify-center bg-slate-100 p-4">
         <div className="w-full max-w-[440px] rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm">
-          <h1 className="text-lg font-bold text-slate-900">Form Unavailable</h1>
-          <p className="mt-1.5 text-sm text-slate-500">{pgError || 'Invalid PG link.'}</p>
+          <div className="mb-3 space-y-2 text-left">
+            <LanguageSwitcher />
+            <EasyReadToggle />
+          </div>
+          <h1 className="text-lg font-bold text-slate-900">{t('Form Unavailable')}</h1>
+          <p className="mt-1.5 text-sm text-slate-500">{t(pgError || 'Invalid PG link.')}</p>
         </div>
       </div>
     );
@@ -242,6 +250,10 @@ const PublicApplication = () => {
   return (
     <div className="min-h-screen bg-slate-100 px-3 py-5 sm:py-8">
       <div className="mx-auto w-full max-w-[440px] space-y-3">
+        <div className="space-y-2">
+          <LanguageSwitcher />
+          <EasyReadToggle />
+        </div>
         {isAdminFlow && (
           <button
             type="button"
@@ -249,14 +261,14 @@ const PublicApplication = () => {
             className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:text-indigo-600"
           >
             <ArrowLeft className="h-4 w-4" />
-            Back to Manage PG
+            {t('Back to Manage PG')}
           </button>
         )}
 
         <div className="w-full overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-lg">
           <header className="bg-gradient-to-br from-indigo-600 to-indigo-700 px-5 py-6 text-white">
             <p className="text-[11px] font-semibold tracking-widest text-indigo-200 uppercase">
-              StayEase • Accommodation Form
+              {t('StayEase • Accommodation Form')}
             </p>
             <h1 className="mt-1.5 text-2xl font-bold tracking-tight">{pg.name}</h1>
             <p className="mt-1 flex items-start gap-1.5 text-xs text-indigo-100/90">
@@ -270,11 +282,9 @@ const PublicApplication = () => {
               <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
                 <CheckCircle2 className="h-8 w-8" />
               </div>
-              <h2 className="mt-4 text-xl font-bold text-slate-900">Application Submitted</h2>
+              <h2 className="mt-4 text-xl font-bold text-slate-900">{t('Application Submitted')}</h2>
               <p className="mt-2 text-sm text-slate-500">
-                Thank you, <span className="font-semibold text-slate-900">{submitted.name}</span>. Your
-                application for <span className="font-semibold text-indigo-600">{pg.name}</span> has
-                been received. The PG owner will contact you shortly.
+                {t('Thank you,')} <span className="font-semibold text-slate-900">{submitted.name}</span>. {t('Your application for')} <span className="font-semibold text-indigo-600">{pg.name}</span> {t('has been received. The PG owner will contact you shortly.')}
               </p>
             </div>
           ) : (
@@ -284,13 +294,13 @@ const PublicApplication = () => {
                   role="alert"
                   className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700"
                 >
-                  {formError}
+                  {t(formError)}
                 </div>
               )}
 
               <div>
                 <label htmlFor="applicant-name" className="block text-xs font-semibold text-slate-700">
-                  Full Name *
+                  {t('Full Name')} *
                 </label>
                 <div className="mt-1.5 flex h-11 items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 focus-within:border-indigo-500 focus-within:bg-white focus-within:ring-2 focus-within:ring-indigo-100">
                   <User className="h-4 w-4 shrink-0 text-slate-400" />
@@ -299,7 +309,7 @@ const PublicApplication = () => {
                     type="text"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    placeholder="Enter your full name"
+                    placeholder={t('Enter your full name')}
                     className="w-full bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
                   />
                 </div>
@@ -307,7 +317,7 @@ const PublicApplication = () => {
 
               <div>
                 <label htmlFor="applicant-email" className="block text-xs font-semibold text-slate-700">
-                  Email *
+                  {t('Email')} *
                 </label>
                 <div className="mt-1.5 flex h-11 items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 focus-within:border-indigo-500 focus-within:bg-white focus-within:ring-2 focus-within:ring-indigo-100">
                   <Mail className="h-4 w-4 shrink-0 text-slate-400" />
@@ -316,7 +326,7 @@ const PublicApplication = () => {
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="Enter your email address"
+                    placeholder={t('Enter your email address')}
                     className="w-full bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
                   />
                 </div>
@@ -324,7 +334,7 @@ const PublicApplication = () => {
 
               <div>
                 <label htmlFor="applicant-mobile" className="block text-xs font-semibold text-slate-700">
-                  Mobile Number *
+                  {t('Mobile Number')} *
                 </label>
                 <div className="mt-1.5 flex h-11 items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 focus-within:border-indigo-500 focus-within:bg-white focus-within:ring-2 focus-within:ring-indigo-100">
                   <Phone className="h-4 w-4 shrink-0 text-slate-400" />
@@ -333,7 +343,7 @@ const PublicApplication = () => {
                     type="tel"
                     value={mobileNumber}
                     onChange={(e) => setMobileNumber(e.target.value)}
-                    placeholder="Enter 10-digit mobile number"
+                    placeholder={t('Enter 10-digit mobile number')}
                     className="w-full bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
                   />
                 </div>
@@ -341,7 +351,7 @@ const PublicApplication = () => {
 
               <div>
                 <label htmlFor="applicant-father" className="block text-xs font-semibold text-slate-700">
-                  Father&apos;s Name *
+                  {t("Father's Name")} *
                 </label>
                 <div className="mt-1.5 flex h-11 items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 focus-within:border-indigo-500 focus-within:bg-white focus-within:ring-2 focus-within:ring-indigo-100">
                   <Users className="h-4 w-4 shrink-0 text-slate-400" />
@@ -350,7 +360,7 @@ const PublicApplication = () => {
                     type="text"
                     value={fatherName}
                     onChange={(e) => setFatherName(e.target.value)}
-                    placeholder="Enter father's full name"
+                    placeholder={t("Enter father's full name")}
                     className="w-full bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
                   />
                 </div>
@@ -384,10 +394,10 @@ const PublicApplication = () => {
                 {submitting ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    Submitting Application...
+                    {t('Submitting Application...')}
                   </>
                 ) : (
-                  'Submit Application'
+                  t('Submit Application')
                 )}
               </button>
             </form>

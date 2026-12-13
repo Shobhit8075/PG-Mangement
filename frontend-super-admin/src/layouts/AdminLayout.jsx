@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import Navbar from "../components/Navbar";
 import BottomNavbar from "../components/BottomNavbar";
@@ -20,10 +20,22 @@ const PAGE_DESCRIPTIONS = {
 const AdminLayout = () => {
   const location = useLocation();
   const { settings } = useAdmin();
+  const [settledPath, setSettledPath] = useState(location.pathname);
+  const isPageTransitioning = settledPath !== location.pathname;
 
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [location.pathname]);
+
+  useEffect(() => {
+    if (!isPageTransitioning) return undefined;
+
+    const timeoutId = window.setTimeout(() => {
+      setSettledPath(location.pathname);
+    }, 350);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [isPageTransitioning, location.pathname]);
 
   const pageName =
     location.pathname === "/"
@@ -47,7 +59,10 @@ const AdminLayout = () => {
         <Navbar />
         <ToastContainer />
 
-        <main className="mx-auto max-w-7xl p-4 sm:p-6">
+        <main
+          aria-busy={isPageTransitioning}
+          className="mx-auto max-w-7xl p-4 sm:p-6"
+        >
           <div className="mb-6">
             <h1 className="text-2xl font-bold tracking-tight text-slate-900">
               {pageName}
@@ -60,6 +75,20 @@ const AdminLayout = () => {
       </div>
 
       <BottomNavbar />
+
+      {isPageTransitioning && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed inset-0 z-[100] flex flex-col items-center justify-center gap-3 bg-white/75 backdrop-blur-sm"
+        >
+          <div
+            aria-hidden="true"
+            className="h-12 w-12 animate-spin rounded-full border-4 border-slate-200 border-t-indigo-600 motion-reduce:animate-none"
+          />
+          <span className="text-sm font-medium text-slate-700">Loading page...</span>
+        </div>
+      )}
     </div>
   );
 };

@@ -4,10 +4,12 @@ import { ArrowLeft, BedDouble, Building2, DoorOpen, Loader2, Plus, Search, X } f
 import api from '../api/client';
 import RoomCard from '../components/RoomCard';
 import { DeleteRoomDialog, EditRoomModal, ViewRoomModal } from '../components/RoomModals';
+import { useLanguage } from '../context/languageStore';
 
 const DEFAULT_ROOM_TYPES = ['Single Sharing', 'Double Sharing', 'Triple Sharing'];
 
 const Rooms = () => {
+  const { t } = useLanguage();
   const navigate = useNavigate();
 
   const [pgs, setPgs] = useState([]);
@@ -147,18 +149,18 @@ const Rooms = () => {
         className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:text-indigo-600"
       >
         <ArrowLeft className="h-4 w-4" />
-        Back
+        {t('Back')}
       </button>
 
       <header className="rounded-2xl bg-gradient-to-br from-indigo-600 to-indigo-700 p-5 text-white shadow-sm">
         <div className="flex items-center justify-between gap-3">
           <div>
             <p className="text-[11px] font-semibold tracking-wider text-indigo-200 uppercase">
-              Inventory
+              {t('Inventory')}
             </p>
-            <h1 className="mt-0.5 text-xl font-bold tracking-tight">Rooms &amp; Beds</h1>
+            <h1 className="mt-0.5 text-xl font-bold tracking-tight">{t('Rooms & Beds')}</h1>
             <p className="mt-1 text-xs text-indigo-100/90">
-              Monitor occupancy, rents, and bed availability across all PGs.
+              {t('Monitor occupancy, rents, and bed availability across all PGs.')}
             </p>
           </div>
           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/15">
@@ -169,9 +171,9 @@ const Rooms = () => {
 
       <div className="grid grid-cols-3 gap-2.5">
         {[
-          ['Rooms', stats.totalRooms, 'text-slate-900'],
-          ['Free Beds', stats.availableBeds, 'text-emerald-600'],
-          ['Occupied', stats.occupiedBeds, 'text-indigo-600'],
+          [t('Rooms'), stats.totalRooms, 'text-slate-900'],
+          [t('Free Beds'), stats.availableBeds, 'text-emerald-600'],
+          [t('Occupied'), stats.occupiedBeds, 'text-indigo-600'],
         ].map(([label, val, color]) => (
           <div key={label} className="rounded-2xl border border-slate-200 bg-white p-3 text-center">
             <p className="text-[11px] font-medium text-slate-500">{label}</p>
@@ -189,7 +191,7 @@ const Rooms = () => {
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search room or PG..."
+              placeholder={t('Search room or PG...')}
               className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 pr-8 pl-9 text-xs text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none"
             />
             {search && (
@@ -208,7 +210,7 @@ const Rooms = () => {
             className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 text-xs font-semibold text-white transition hover:bg-indigo-700"
           >
             <Plus className="h-4 w-4" />
-            Add Rooms
+            {t('Add Rooms')}
           </button>
         </div>
 
@@ -218,7 +220,7 @@ const Rooms = () => {
             onChange={(e) => setPgFilter(e.target.value)}
             className="h-9 rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-xs font-medium text-slate-700 outline-none focus:border-indigo-500"
           >
-            <option value="All">All PGs</option>
+            <option value="All">{t('All PGs')}</option>
             {pgs.map((pg) => (
               <option key={pg.id} value={pg.id}>
                 {pg.name}
@@ -231,29 +233,29 @@ const Rooms = () => {
             onChange={(e) => setAvailabilityFilter(e.target.value)}
             className="h-9 rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-xs font-medium text-slate-700 outline-none focus:border-indigo-500"
           >
-            <option value="all">All Availability</option>
-            <option value="available">Beds Available</option>
-            <option value="full">Fully Occupied</option>
+            <option value="all">{t('All Availability')}</option>
+            <option value="available">{t('Beds Available')}</option>
+            <option value="full">{t('Fully Occupied')}</option>
           </select>
         </div>
       </div>
 
       {toast && (
         <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-medium text-emerald-700">
-          {toast}
+          {t(toast)}
         </div>
       )}
 
       {error && (
         <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700">
-          {error}
+          {t(error)}
         </div>
       )}
 
       {loading ? (
         <div className="flex items-center justify-center rounded-2xl border border-slate-200 bg-white py-12 text-sm text-slate-500">
           <Loader2 className="mr-2 h-4 w-4 animate-spin text-indigo-600" />
-          Loading rooms...
+          {t('Loading rooms...')}
         </div>
       ) : filteredRooms.length === 0 ? (
         <div className="rounded-2xl border border-slate-200 bg-white px-6 py-10 text-center">
@@ -261,12 +263,12 @@ const Rooms = () => {
             <DoorOpen className="h-5 w-5" />
           </div>
           <p className="mt-3 text-sm font-bold text-slate-900">
-            {pgs.length === 0 ? 'Add a PG first' : 'No matching rooms found'}
+            {pgs.length === 0 ? t('Add a PG first') : t('No matching rooms found')}
           </p>
           <p className="mt-1 text-xs text-slate-500">
             {pgs.length === 0
-              ? 'Create a PG property before setting up rooms.'
-              : 'Add rooms or adjust your filters above.'}
+              ? t('Create a PG property before setting up rooms.')
+              : t('Add rooms or adjust your filters above.')}
           </p>
         </div>
       ) : (
@@ -294,8 +296,8 @@ const Rooms = () => {
           <div className="relative z-10 w-full rounded-t-3xl border-t border-slate-200 bg-white p-5 shadow-2xl">
             <div className="flex items-center justify-between pb-3">
               <div>
-                <h2 className="text-base font-bold text-slate-900">Select PG</h2>
-                <p className="text-xs text-slate-500">Choose which PG to add rooms to</p>
+                <h2 className="text-base font-bold text-slate-900">{t('Select PG')}</h2>
+                <p className="text-xs text-slate-500">{t('Choose which PG to add rooms to')}</p>
               </div>
               <button
                 type="button"

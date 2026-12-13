@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   BedDouble,
@@ -17,6 +17,8 @@ import {
 } from 'lucide-react';
 import api from '../api/client';
 import { useAuth } from '../context/useAuth';
+import { useLanguage } from '../context/languageStore';
+import { LanguageSwitcher } from '../components/LanguageControls';
 
 const BOTTOM_LEFT_NAV = [
   { to: '/', label: 'Home', icon: Home },
@@ -46,14 +48,21 @@ const QUICK_ADD_ITEMS = [
 
 const AdminLayout = () => {
   const { admin, logout } = useAuth();
+  const { t } = useLanguage();
   const navigate = useNavigate();
   const location = useLocation();
 
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerMounted, setDrawerMounted] = useState(false);
   const [addSheetOpen, setAddSheetOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
   const [notifications, setNotifications] = useState([]);
+  const drawerCloseTimer = useRef(null);
+
+  useEffect(() => () => {
+    if (drawerCloseTimer.current) window.clearTimeout(drawerCloseTimer.current);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -85,9 +94,21 @@ const AdminLayout = () => {
     }
   };
 
+  const openDrawer = () => {
+    if (drawerCloseTimer.current) window.clearTimeout(drawerCloseTimer.current);
+    setDrawerMounted(true);
+    window.requestAnimationFrame(() => setDrawerOpen(true));
+  };
+
+  const closeDrawer = () => {
+    setDrawerOpen(false);
+    if (drawerCloseTimer.current) window.clearTimeout(drawerCloseTimer.current);
+    drawerCloseTimer.current = window.setTimeout(() => setDrawerMounted(false), 300);
+  };
+
   const handleQuickNavigate = (to) => {
     setAddSheetOpen(false);
-    setDrawerOpen(false);
+    closeDrawer();
     navigate(to);
   };
 
@@ -100,8 +121,8 @@ const AdminLayout = () => {
           <div className="flex items-center gap-3">
             <button
               type="button"
-              onClick={() => setDrawerOpen(true)}
-              aria-label="Open menu"
+              onClick={openDrawer}
+              aria-label={t('Open menu')}
               className="rounded-xl p-1.5 text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
             >
               <Menu className="h-5 w-5" />
@@ -115,17 +136,19 @@ const AdminLayout = () => {
                   StayEase
                 </span>
                 <span className="block text-[10px] font-semibold tracking-wider text-indigo-600 uppercase">
-                  Owner Console
+                  {t('Owner Console')}
                 </span>
               </div>
             </div>
           </div>
 
+          <div className="flex items-center gap-2">
+            <LanguageSwitcher compact />
           <div className="relative">
             <button
               type="button"
               onClick={toggleNotifications}
-              aria-label="Notifications"
+              aria-label={t('Notifications')}
               className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-600 transition hover:bg-indigo-50 hover:text-indigo-600"
             >
               <Bell className="h-4 w-4" />
@@ -139,7 +162,7 @@ const AdminLayout = () => {
             {notifOpen && (
               <div className="absolute right-0 mt-2 w-72 rounded-2xl border border-slate-200 bg-white p-3 text-slate-800 shadow-xl">
                 <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-                  <span className="text-xs font-bold text-slate-900">Notifications</span>
+                  <span className="text-xs font-bold text-slate-900">{t('Notifications')}</span>
                   <button
                     type="button"
                     onClick={() => setNotifOpen(false)}
@@ -151,7 +174,7 @@ const AdminLayout = () => {
                 <div className="mt-2 max-h-64 space-y-2 overflow-y-auto">
                   {notifications.length === 0 ? (
                     <p className="py-5 text-center text-xs text-slate-500">
-                      No notifications yet.
+                      {t('No notifications yet.')}
                     </p>
                   ) : (
                     notifications.map((item) => (
@@ -173,6 +196,7 @@ const AdminLayout = () => {
               </div>
             )}
           </div>
+          </div>
         </header>
 
         {/* Scrollable Mobile Content */}
@@ -182,7 +206,7 @@ const AdminLayout = () => {
 
         {/* Mobile Bottom Navigation Bar */}
         <nav
-          aria-label="Bottom navigation"
+          aria-label={t('Bottom navigation')}
           className="fixed bottom-0 left-1/2 z-30 w-full max-w-[440px] -translate-x-1/2 border-t border-slate-200 bg-white px-2 pt-1.5 pb-2 shadow-[0_-6px_20px_rgba(15,23,42,0.06)]"
         >
           <div className="grid grid-cols-5 items-end">
@@ -204,7 +228,7 @@ const AdminLayout = () => {
                         className={`h-5 w-5 ${isActive ? 'text-indigo-600' : 'text-slate-400'}`}
                       />
                       <span className={isActive ? 'font-semibold text-indigo-600' : 'text-slate-500'}>
-                        {item.label}
+                        {t(item.label)}
                       </span>
                     </>
                   )}
@@ -217,12 +241,12 @@ const AdminLayout = () => {
               <button
                 type="button"
                 onClick={() => setAddSheetOpen(true)}
-                aria-label="Quick add"
+                aria-label={t('Quick add')}
                 className="-mt-7 flex h-13 w-13 items-center justify-center rounded-full bg-indigo-600 text-white shadow-lg ring-4 ring-slate-50 transition hover:bg-indigo-700 active:scale-95"
               >
                 <Plus className="h-6 w-6" />
               </button>
-              <span className="mt-0.5 text-[11px] font-medium text-slate-500">Add</span>
+              <span className="mt-0.5 text-[11px] font-medium text-slate-500">{t('Add')}</span>
             </div>
 
             {BOTTOM_RIGHT_NAV.map((item) => {
@@ -242,7 +266,7 @@ const AdminLayout = () => {
                         className={`h-5 w-5 ${isActive ? 'text-indigo-600' : 'text-slate-400'}`}
                       />
                       <span className={isActive ? 'font-semibold text-indigo-600' : 'text-slate-500'}>
-                        {item.label}
+                        {t(item.label)}
                       </span>
                     </>
                   )}
@@ -253,13 +277,27 @@ const AdminLayout = () => {
         </nav>
 
         {/* Mobile Slide-Out Drawer */}
-        {drawerOpen && (
-          <div className="fixed inset-0 z-50 mx-auto flex max-w-[440px]">
-            <div
-              onClick={() => setDrawerOpen(false)}
-              className="fixed inset-0 bg-slate-900/45 backdrop-blur-[1px]"
+        {drawerMounted && (
+          <div
+            className={`fixed inset-0 z-50 mx-auto flex max-w-[440px] ${
+              drawerOpen ? '' : 'pointer-events-none'
+            }`}
+          >
+            <button
+              type="button"
+              onClick={closeDrawer}
+              aria-label={t('Close menu')}
+              tabIndex={drawerOpen ? 0 : -1}
+              className={`fixed inset-0 bg-slate-900/45 backdrop-blur-[1px] transition-opacity duration-300 ease-out ${
+                drawerOpen ? 'opacity-100' : 'pointer-events-none opacity-0'
+              }`}
             />
-            <aside className="relative z-10 flex w-72 max-w-[82%] flex-col justify-between bg-white p-5 text-slate-800 shadow-2xl">
+            <aside
+              aria-hidden={!drawerOpen}
+              className={`relative z-10 flex w-72 max-w-[82%] flex-col justify-between bg-white p-5 text-slate-800 shadow-2xl transition-transform duration-300 ease-out ${
+                drawerOpen ? 'translate-x-0' : '-translate-x-full'
+              }`}
+            >
               <div>
                 <div className="flex items-center justify-between border-b border-slate-100 pb-4">
                   <div className="flex items-center gap-2.5">
@@ -269,14 +307,14 @@ const AdminLayout = () => {
                     <div>
                       <span className="block text-base font-bold text-slate-900">StayEase</span>
                       <span className="block text-[10px] font-semibold tracking-wider text-indigo-600 uppercase">
-                        {admin?.name || 'Owner'}
+                        {admin?.name || t('Owner')}
                       </span>
                     </div>
                   </div>
                   <button
                     type="button"
-                    onClick={() => setDrawerOpen(false)}
-                    aria-label="Close menu"
+                    onClick={closeDrawer}
+                    aria-label={t('Close menu')}
                     className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
                   >
                     <X className="h-5 w-5" />
@@ -284,8 +322,12 @@ const AdminLayout = () => {
                 </div>
 
                 <div className="mt-5 space-y-1">
+                  <LanguageSwitcher />
+                </div>
+
+                <div className="mt-5 space-y-1">
                   <p className="px-3 pb-1 text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
-                    Workspace
+                    {t('Workspace')}
                   </p>
                   {DRAWER_MENUS.map((item) => {
                     const Icon = item.icon;
@@ -305,7 +347,7 @@ const AdminLayout = () => {
                         }`}
                       >
                         <Icon className={`h-4 w-4 ${active ? 'text-indigo-600' : 'text-slate-400'}`} />
-                        {item.label}
+                        {t(item.label)}
                       </button>
                     );
                   })}
@@ -318,7 +360,7 @@ const AdminLayout = () => {
                 className="flex items-center justify-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm font-semibold text-rose-600 transition hover:bg-rose-100"
               >
                 <LogOut className="h-4 w-4" />
-                Sign Out
+                {t('Sign Out')}
               </button>
             </aside>
           </div>
@@ -334,13 +376,13 @@ const AdminLayout = () => {
             <div className="relative z-10 w-full rounded-t-3xl border-t border-slate-200 bg-white p-5 shadow-2xl">
               <div className="flex items-center justify-between pb-3">
                 <div>
-                  <h3 className="text-base font-bold text-slate-900">Quick Actions</h3>
-                  <p className="text-xs text-slate-500">Jump straight to key owner tasks</p>
+                  <h3 className="text-base font-bold text-slate-900">{t('Quick Actions')}</h3>
+                  <p className="text-xs text-slate-500">{t('Jump straight to key owner tasks')}</p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setAddSheetOpen(false)}
-                  aria-label="Close quick actions"
+                  aria-label={t('Close quick actions')}
                   className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
                 >
                   <X className="h-5 w-5" />
@@ -360,8 +402,8 @@ const AdminLayout = () => {
                         <Icon className="h-5 w-5" />
                       </div>
                       <div>
-                        <p className="text-sm font-semibold text-slate-900">{item.label}</p>
-                        <p className="text-[11px] text-slate-500">{item.desc}</p>
+                        <p className="text-sm font-semibold text-slate-900">{t(item.label)}</p>
+                        <p className="text-[11px] text-slate-500">{t(item.desc)}</p>
                       </div>
                     </button>
                   );

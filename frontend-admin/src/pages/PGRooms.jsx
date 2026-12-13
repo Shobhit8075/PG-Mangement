@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Loader2, Plus } from 'lucide-react';
 import api from '../api/client';
 import { SharedRoomFields } from '../components/RoomFields';
+import { useLanguage } from '../context/languageStore';
 
 const DEFAULT_ROOM_TYPES = ['Single Sharing', 'Double Sharing', 'Triple Sharing'];
 
@@ -26,6 +27,7 @@ const makeMultiInitial = (defaultType) => ({
 });
 
 const PGRooms = () => {
+  const { t } = useLanguage();
   const { idOrSlug } = useParams();
   const navigate = useNavigate();
 
@@ -224,17 +226,17 @@ const PGRooms = () => {
         className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:text-indigo-600"
       >
         <ArrowLeft className="h-4 w-4" />
-        Back
+        {t('Back')}
       </button>
 
       {loading ? (
         <div className="flex items-center justify-center rounded-2xl border border-slate-200 bg-white py-16 text-sm text-slate-500">
           <Loader2 className="mr-2 h-4 w-4 animate-spin text-indigo-600" />
-          Loading room setup...
+          {t('Loading room setup...')}
         </div>
       ) : loadError ? (
         <div className="rounded-2xl border border-rose-200 bg-rose-50 px-5 py-4 text-sm text-rose-700">
-          {loadError}
+          {t(loadError)}
         </div>
       ) : (
         <>
@@ -242,16 +244,16 @@ const PGRooms = () => {
             <p className="text-[11px] font-semibold tracking-wider text-indigo-200 uppercase">
               {pg?.name}
             </p>
-            <h1 className="mt-0.5 text-xl font-bold tracking-tight">Room Management</h1>
+            <h1 className="mt-0.5 text-xl font-bold tracking-tight">{t('Room Management')}</h1>
             <p className="mt-1 text-xs text-indigo-100/90">
-              Add single or bulk rooms for this PG property.
+              {t('Add single or bulk rooms for this PG property.')}
             </p>
           </header>
 
           <section className="rounded-2xl border border-slate-200 bg-white p-4">
             <div
               role="tablist"
-              aria-label="Room creation mode"
+              aria-label={t('Room creation mode')}
               className="grid w-full grid-cols-2 rounded-xl bg-slate-100 p-1"
             >
               {[
@@ -275,7 +277,7 @@ const PGRooms = () => {
                         : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
-                    {tab.label}
+                    {t(tab.label)}
                   </button>
                 );
               })}
@@ -286,7 +288,7 @@ const PGRooms = () => {
                 role="alert"
                 className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700"
               >
-                {formError}
+                {t(formError)}
               </div>
             )}
 
@@ -294,14 +296,14 @@ const PGRooms = () => {
               <form onSubmit={handleSingleSubmit} className="mt-5 space-y-4" noValidate>
                 <div>
                   <label htmlFor="single-room-number" className="block text-xs font-semibold text-slate-700">
-                    Room Number *
+                    {t('Room Number')} *
                   </label>
                   <input
                     id="single-room-number"
                     type="text"
                     value={singleForm.roomNumber}
                     onChange={(e) => updateSingle('roomNumber', e.target.value)}
-                    placeholder="e.g. 101"
+                    placeholder={t('e.g. 101')}
                     className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-100"
                   />
                 </div>
@@ -323,12 +325,12 @@ const PGRooms = () => {
                   {submitting ? (
                     <>
                       <Loader2 className="h-4 w-4 animate-spin" />
-                      Creating Room...
+                      {t('Creating Room...')}
                     </>
                   ) : (
                     <>
                       <Plus className="h-4 w-4" />
-                      Create Room
+                      {t('Create Room')}
                     </>
                   )}
                 </button>
@@ -338,7 +340,7 @@ const PGRooms = () => {
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label htmlFor="multi-count" className="block text-xs font-semibold text-slate-700">
-                      No. of Rooms *
+                      {t('No. of Rooms')} *
                     </label>
                     <input
                       id="multi-count"
@@ -347,14 +349,14 @@ const PGRooms = () => {
                       step="1"
                       value={multiForm.numberOfRooms}
                       onChange={(e) => updateMulti('numberOfRooms', e.target.value)}
-                      placeholder="e.g. 7"
+                      placeholder={t('e.g. 7')}
                       className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-100"
                     />
                   </div>
 
                   <div>
                     <label htmlFor="multi-start" className="block text-xs font-semibold text-slate-700">
-                      Start Number *
+                      {t('Start Number')} *
                     </label>
                     <input
                       id="multi-start"
@@ -363,7 +365,7 @@ const PGRooms = () => {
                       step="1"
                       value={multiForm.startNumber}
                       onChange={(e) => updateMulti('startNumber', e.target.value)}
-                      placeholder="e.g. 101"
+                      placeholder={t('e.g. 101')}
                       className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-100"
                     />
                   </div>
@@ -386,12 +388,12 @@ const PGRooms = () => {
                   {submitting ? (
                     <>
                       <Loader2 className="h-4 w-4 animate-spin" />
-                      Creating Rooms...
+                      {t('Creating Rooms...')}
                     </>
                   ) : (
                     <>
                       <Plus className="h-4 w-4" />
-                      Create Rooms
+                      {t('Create Rooms')}
                     </>
                   )}
                 </button>

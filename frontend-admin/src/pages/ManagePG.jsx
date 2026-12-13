@@ -16,8 +16,10 @@ import {
 } from 'lucide-react';
 import api from '../api/client';
 import QrPreviewModal from '../components/QrPreviewModal';
+import { useLanguage } from '../context/languageStore';
 
 const AddPGModal = ({ open, onClose, onCreated }) => {
+  const { t } = useLanguage();
   const [name, setName] = useState('');
   const [address, setAddress] = useState('');
   const [type, setType] = useState('Co-living');
@@ -81,16 +83,16 @@ const AddPGModal = ({ open, onClose, onCreated }) => {
         <div className="flex items-center justify-between border-b border-slate-100 pb-3.5">
           <div>
             <h2 id="add-pg-title" className="text-base font-bold text-slate-900">
-              Add New PG
+              {t('Add New PG')}
             </h2>
             <p className="text-xs text-slate-500">
-              Public form link and QR code will be generated automatically.
+              {t('Public form link and QR code will be generated automatically.')}
             </p>
           </div>
           <button
             type="button"
             onClick={handleClose}
-            aria-label="Close modal"
+            aria-label={t('Close modal')}
             className="rounded-full p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
           >
             <X className="h-5 w-5" />
@@ -109,21 +111,21 @@ const AddPGModal = ({ open, onClose, onCreated }) => {
 
           <div>
             <label htmlFor="pg-name" className="block text-xs font-semibold text-slate-700">
-              PG Name *
+              {t('PG Name *')}
             </label>
             <input
               id="pg-name"
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Sunrise PG"
+              placeholder={t('e.g. Sunrise PG')}
               className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-100"
             />
           </div>
 
           <div>
             <label htmlFor="pg-type" className="block text-xs font-semibold text-slate-700">
-              PG Category
+              {t('PG Category')}
             </label>
             <select
               id="pg-type"
@@ -131,22 +133,22 @@ const AddPGModal = ({ open, onClose, onCreated }) => {
               onChange={(e) => setType(e.target.value)}
               className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-100"
             >
-              <option value="Co-living">Co-living</option>
-              <option value="Boys">Boys</option>
-              <option value="Girls">Girls</option>
+              <option value="Co-living">{t('Co-living')}</option>
+              <option value="Boys">{t('Boys')}</option>
+              <option value="Girls">{t('Girls')}</option>
             </select>
           </div>
 
           <div>
             <label htmlFor="pg-address" className="block text-xs font-semibold text-slate-700">
-              PG Address *
+              {t('PG Address *')}
             </label>
             <textarea
               id="pg-address"
               rows={3}
               value={address}
               onChange={(e) => setAddress(e.target.value)}
-              placeholder="e.g. Indira Nagar, Lucknow"
+              placeholder={t('e.g. Indira Nagar, Lucknow')}
               className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-100"
             />
           </div>
@@ -158,7 +160,7 @@ const AddPGModal = ({ open, onClose, onCreated }) => {
               disabled={saving}
               className="h-11 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
             >
-              Cancel
+              {t('Cancel')}
             </button>
             <button
               type="submit"
@@ -168,10 +170,10 @@ const AddPGModal = ({ open, onClose, onCreated }) => {
               {saving ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  Saving...
+                  {t('Saving...')}
                 </>
               ) : (
-                'Save PG'
+                t('Save PG')
               )}
             </button>
           </div>
@@ -182,6 +184,7 @@ const AddPGModal = ({ open, onClose, onCreated }) => {
 };
 
 const PGCard = ({ pg, onSelect, onOpenQr, onOpenForm }) => {
+  const { t } = useLanguage();
   return (
     <article
       onClick={() => onSelect(pg)}
@@ -203,7 +206,7 @@ const PGCard = ({ pg, onSelect, onOpenQr, onOpenForm }) => {
             </h3>
             {pg.type && (
               <span className="shrink-0 rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold text-indigo-700">
-                {pg.type}
+                {t(pg.type)}
               </span>
             )}
           </div>
@@ -219,22 +222,22 @@ const PGCard = ({ pg, onSelect, onOpenQr, onOpenForm }) => {
         <div className="rounded-xl bg-slate-50 px-3 py-2">
           <p className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500">
             <DoorOpen className="h-3.5 w-3.5 text-indigo-600" />
-            Rooms
+            {t('Rooms')}
           </p>
           <div className="mt-1 flex items-baseline justify-between gap-2 text-xs">
-            <span className="font-bold text-slate-900">{pg.stats?.totalRooms ?? 0} Total</span>
-            <span className="font-semibold text-emerald-600">{pg.stats?.availableRooms ?? 0} Free</span>
+            <span className="font-bold text-slate-900">{pg.stats?.totalRooms ?? 0} {t('Total')}</span>
+            <span className="font-semibold text-emerald-600">{pg.stats?.availableRooms ?? 0} {t('Free')}</span>
           </div>
         </div>
 
         <div className="rounded-xl bg-slate-50 px-3 py-2">
           <p className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500">
             <BedDouble className="h-3.5 w-3.5 text-indigo-600" />
-            Beds
+            {t('Beds')}
           </p>
           <div className="mt-1 flex items-baseline justify-between gap-2 text-xs">
-            <span className="font-bold text-slate-900">{pg.stats?.totalBeds ?? 0} Total</span>
-            <span className="font-semibold text-emerald-600">{pg.stats?.availableBeds ?? 0} Free</span>
+            <span className="font-bold text-slate-900">{pg.stats?.totalBeds ?? 0} {t('Total')}</span>
+            <span className="font-semibold text-emerald-600">{pg.stats?.availableBeds ?? 0} {t('Free')}</span>
           </div>
         </div>
       </div>
@@ -249,7 +252,7 @@ const PGCard = ({ pg, onSelect, onOpenQr, onOpenForm }) => {
           className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700"
         >
           <QrCode className="h-3.5 w-3.5" />
-          Download QR
+          {t('Download QR')}
         </button>
 
         <button
@@ -261,7 +264,7 @@ const PGCard = ({ pg, onSelect, onOpenQr, onOpenForm }) => {
           className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-3 text-xs font-semibold text-white transition hover:bg-indigo-700"
         >
           <ExternalLink className="h-3.5 w-3.5" />
-          Open Form
+          {t('Open Form')}
         </button>
       </div>
     </article>
@@ -269,6 +272,7 @@ const PGCard = ({ pg, onSelect, onOpenQr, onOpenForm }) => {
 };
 
 const ManagePG = () => {
+  const { t } = useLanguage();
   const navigate = useNavigate();
   const location = useLocation();
   const [pgs, setPgs] = useState([]);
@@ -342,7 +346,7 @@ const ManagePG = () => {
         className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:text-indigo-600"
       >
         <ArrowLeft className="h-4 w-4" />
-        Back
+        {t('Back')}
       </button>
 
       {/* Indigo Header Card */}
@@ -350,11 +354,11 @@ const ManagePG = () => {
         <div className="flex items-center justify-between gap-4">
           <div>
             <p className="text-[11px] font-semibold tracking-wider text-indigo-200 uppercase">
-              PG Portfolio
+              {t('PG Portfolio')}
             </p>
-            <h1 className="mt-0.5 text-xl font-bold tracking-tight">Manage PGs</h1>
+            <h1 className="mt-0.5 text-xl font-bold tracking-tight">{t('Manage PGs')}</h1>
             <p className="mt-1 text-xs text-indigo-100/90">
-              Manage room &amp; bed availability, share application forms, and download QR posters.
+              {t('Manage room & bed availability, share application forms, and download QR posters.')}
             </p>
           </div>
           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/15 text-white">
@@ -371,15 +375,15 @@ const ManagePG = () => {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search PG..."
-            aria-label="Search PG by name"
+            placeholder={t('Search PG...')}
+            aria-label={t('Search PG by name')}
             className="h-11 w-full rounded-xl border border-slate-200 bg-white pr-9 pl-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100"
           />
           {search && (
             <button
               type="button"
               onClick={() => setSearch('')}
-              aria-label="Clear search"
+              aria-label={t('Clear search')}
               className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-full p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
             >
               <X className="h-3.5 w-3.5" />
@@ -393,35 +397,35 @@ const ManagePG = () => {
           className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-700"
         >
           <Plus className="h-4 w-4" />
-          Add PG
+          {t('Add PG')}
         </button>
       </div>
 
       {toast && (
         <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-medium text-emerald-700">
-          {toast}
+          {t(toast)}
         </div>
       )}
 
       {error && (
         <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700">
-          {error}
+          {t(error)}
         </div>
       )}
 
       {loading ? (
         <div className="flex items-center justify-center rounded-2xl border border-slate-200 bg-white py-14 text-sm text-slate-500">
           <Loader2 className="mr-2 h-4 w-4 animate-spin text-indigo-600" />
-          Loading your PGs...
+          {t('Loading your PGs...')}
         </div>
       ) : pgs.length === 0 ? (
         <div className="rounded-2xl border border-slate-200 bg-white px-6 py-12 text-center">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600">
             <Building2 className="h-6 w-6" />
           </div>
-          <h2 className="mt-3 text-base font-bold text-slate-900">No PGs added yet</h2>
+          <h2 className="mt-3 text-base font-bold text-slate-900">{t('No PGs added yet')}</h2>
           <p className="mt-1 text-xs text-slate-500">
-            Add your first PG property to generate its QR code and public application form.
+            {t('Add your first PG property to generate its QR code and public application form.')}
           </p>
           <button
             type="button"
@@ -429,21 +433,21 @@ const ManagePG = () => {
             className="mt-4 inline-flex h-10 items-center gap-1.5 rounded-xl bg-indigo-600 px-4 text-xs font-semibold text-white transition hover:bg-indigo-700"
           >
             <Plus className="h-4 w-4" />
-            Add PG
+            {t('Add PG')}
           </button>
         </div>
       ) : filteredPgs.length === 0 ? (
         <div className="rounded-2xl border border-slate-200 bg-white px-6 py-10 text-center">
           <p className="text-sm font-semibold text-slate-900">
-            No PGs found for &ldquo;{search.trim()}&rdquo;
+            {t('No PGs found for')} &ldquo;{search.trim()}&rdquo;
           </p>
-          <p className="mt-1 text-xs text-slate-500">Try another PG name or clear your search.</p>
+          <p className="mt-1 text-xs text-slate-500">{t('Try another PG name or clear your search.')}</p>
           <button
             type="button"
             onClick={() => setSearch('')}
             className="mt-3 inline-flex h-9 items-center rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-xs font-semibold text-indigo-600 hover:bg-slate-100"
           >
-            Clear Search
+            {t('Clear Search')}
           </button>
         </div>
       ) : (

@@ -4,6 +4,7 @@ import { ArrowLeft, DoorOpen, Loader2, MapPin, Plus } from 'lucide-react';
 import api from '../api/client';
 import RoomCard from '../components/RoomCard';
 import { DeleteRoomDialog, EditRoomModal, ViewRoomModal } from '../components/RoomModals';
+import { useLanguage } from '../context/languageStore';
 
 const DEFAULT_ROOM_TYPES = ['Single Sharing', 'Double Sharing', 'Triple Sharing'];
 
@@ -13,6 +14,7 @@ const sortRooms = (list) =>
   );
 
 const PGDetails = () => {
+  const { t } = useLanguage();
   const { idOrSlug } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
@@ -120,23 +122,23 @@ const PGDetails = () => {
         className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:text-indigo-600"
       >
         <ArrowLeft className="h-4 w-4" />
-        Back
+        {t('Back')}
       </button>
 
       {loading ? (
         <div className="flex items-center justify-center rounded-2xl border border-slate-200 bg-white py-14 text-sm text-slate-500">
           <Loader2 className="mr-2 h-4 w-4 animate-spin text-indigo-600" />
-          Loading PG details...
+          {t('Loading PG details...')}
         </div>
       ) : error || !pg ? (
         <div className="rounded-2xl border border-rose-200 bg-rose-50 px-5 py-4 text-sm text-rose-700">
-          {error || 'PG not found.'}
+          {t(error || 'PG not found.')}
         </div>
       ) : (
         <>
           <header className="rounded-2xl bg-gradient-to-br from-indigo-600 to-indigo-700 p-5 text-white shadow-sm">
             <p className="text-[11px] font-semibold tracking-wider text-indigo-200 uppercase">
-              PG Details
+              {t('PG Details')}
             </p>
             <h1 className="mt-1 text-xl font-bold tracking-tight">{pg.name}</h1>
             <p className="mt-1 flex items-start gap-1.5 text-xs text-indigo-100/90">
@@ -150,19 +152,19 @@ const PGDetails = () => {
               className="mt-4 inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-white px-4 text-xs font-bold text-indigo-700 shadow-xs transition hover:bg-indigo-50"
             >
               <Plus className="h-4 w-4" />
-              Add Rooms
+              {t('Add Rooms')}
             </button>
           </header>
 
           {toast && (
             <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-medium text-emerald-700">
-              {toast}
+              {t(toast)}
             </div>
           )}
 
           <section className="space-y-3">
             <h2 className="text-sm font-bold text-slate-900">
-              Rooms ({rooms.length})
+              {t('Rooms')} ({rooms.length})
             </h2>
 
             {rooms.length === 0 ? (
@@ -170,9 +172,9 @@ const PGDetails = () => {
                 <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600">
                   <DoorOpen className="h-5 w-5" />
                 </div>
-                <p className="mt-3 text-sm font-semibold text-slate-900">No rooms added yet</p>
+                <p className="mt-3 text-sm font-semibold text-slate-900">{t('No rooms added yet')}</p>
                 <p className="mt-1 text-xs text-slate-500">
-                  Tap &ldquo;Add Rooms&rdquo; above to create rooms for {pg.name}.
+                  {t('Tap Add Rooms above to create rooms for')} {pg.name}.
                 </p>
               </div>
             ) : (

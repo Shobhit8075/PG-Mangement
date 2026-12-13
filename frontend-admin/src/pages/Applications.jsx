@@ -16,6 +16,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import api, { resolveAssetUrl } from '../api/client';
+import { useLanguage } from '../context/languageStore';
 
 const STATUS_BADGE = {
   Pending: 'bg-amber-50 text-amber-700',
@@ -28,6 +29,7 @@ const STATUS_BADGE = {
 const formatCurrency = (val) => `₹${Number(val || 0).toLocaleString('en-IN')}`;
 
 const Applications = () => {
+  const { t } = useLanguage();
   const navigate = useNavigate();
 
   const [tab, setTab] = useState('applications');
@@ -269,18 +271,18 @@ const Applications = () => {
         className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:text-indigo-600"
       >
         <ArrowLeft className="h-4 w-4" />
-        Back
+        {t('Back')}
       </button>
 
       <header className="rounded-2xl bg-gradient-to-br from-indigo-600 to-indigo-700 p-5 text-white shadow-sm">
         <div className="flex items-center justify-between gap-3">
           <div>
             <p className="text-[11px] font-semibold tracking-wider text-indigo-200 uppercase">
-              Onboarding
+              {t('Onboarding')}
             </p>
-            <h1 className="mt-0.5 text-xl font-bold tracking-tight">Applications &amp; Residents</h1>
+            <h1 className="mt-0.5 text-xl font-bold tracking-tight">{t('Applications & Residents')}</h1>
             <p className="mt-1 text-xs text-indigo-100/90">
-              Review QR form requests, assign beds, and manage active tenants.
+              {t('Review QR form requests, assign beds, and manage active tenants.')}
             </p>
           </div>
           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/15">
@@ -300,7 +302,7 @@ const Applications = () => {
               : 'text-slate-600 hover:text-slate-900'
           }`}
         >
-          Applications ({pendingCount} Pending)
+          {t('Applications')} ({pendingCount} {t('Pending')})
         </button>
         <button
           type="button"
@@ -311,7 +313,7 @@ const Applications = () => {
               : 'text-slate-600 hover:text-slate-900'
           }`}
         >
-          Residents ({activeTenantCount} Active)
+          {t('Residents')} ({activeTenantCount} {t('Active')})
         </button>
       </div>
 
@@ -323,7 +325,7 @@ const Applications = () => {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder={tab === 'applications' ? 'Search applicant or PG...' : 'Search resident or room...'}
+            placeholder={t(tab === 'applications' ? 'Search applicant or PG...' : 'Search resident or room...')}
             className="h-10 w-full rounded-xl border border-slate-200 bg-white pr-8 pl-9 text-xs text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none"
           />
           {search && (
@@ -343,7 +345,7 @@ const Applications = () => {
             className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 text-xs font-semibold text-white transition hover:bg-indigo-700"
           >
             <Plus className="h-4 w-4" />
-            Walk-in
+            {t('Walk-in')}
           </button>
         )}
       </div>
@@ -361,7 +363,7 @@ const Applications = () => {
                   : 'border border-slate-200 bg-white text-slate-600 hover:border-indigo-300'
               }`}
             >
-              {st}
+              {t(st)}
             </button>
           ))}
         </div>
@@ -369,20 +371,20 @@ const Applications = () => {
 
       {toast && (
         <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-medium text-emerald-700">
-          {toast}
+          {t(toast)}
         </div>
       )}
 
       {error && (
         <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700">
-          {error}
+          {t(error)}
         </div>
       )}
 
       {loading ? (
         <div className="flex items-center justify-center rounded-2xl border border-slate-200 bg-white py-12 text-sm text-slate-500">
           <Loader2 className="mr-2 h-4 w-4 animate-spin text-indigo-600" />
-          Loading records...
+          {t('Loading records...')}
         </div>
       ) : tab === 'applications' ? (
         filteredApplications.length === 0 ? (
@@ -390,9 +392,9 @@ const Applications = () => {
             <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600">
               <FileText className="h-5 w-5" />
             </div>
-            <p className="mt-3 text-sm font-bold text-slate-900">No applications found</p>
+            <p className="mt-3 text-sm font-bold text-slate-900">{t('No applications found')}</p>
             <p className="mt-1 text-xs text-slate-500">
-              Share your PG QR code or add a walk-in tenant request.
+              {t('Share your PG QR code or add a walk-in tenant request.')}
             </p>
           </div>
         ) : (
@@ -412,7 +414,7 @@ const Applications = () => {
                       STATUS_BADGE[app.status] || 'bg-slate-100 text-slate-600'
                     }`}
                   >
-                    {app.status}
+                    {t(app.status)}
                   </span>
                 </div>
 
@@ -422,11 +424,11 @@ const Applications = () => {
                     {app.mobileNumber}
                   </p>
                   <p className="truncate text-slate-500">
-                    Father: {app.fatherName} · {app.email}
+                    {t('Father')}: {app.fatherName} · {app.email}
                   </p>
                   {app.assignedRoomNumber && (
                     <p className="font-semibold text-emerald-700">
-                      Assigned: Room {app.assignedRoomNumber}
+                      {t('Assigned')}: {t('Room')} {app.assignedRoomNumber}
                     </p>
                   )}
                 </div>
@@ -438,7 +440,7 @@ const Applications = () => {
                     className="inline-flex h-8 flex-1 items-center justify-center gap-1 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 hover:border-indigo-300"
                   >
                     <Eye className="h-3.5 w-3.5" />
-                    Details
+                    {t('Details')}
                   </button>
                   {app.status === 'Pending' && (
                     <>
@@ -448,7 +450,7 @@ const Applications = () => {
                         className="inline-flex h-8 flex-1 items-center justify-center gap-1 rounded-lg bg-emerald-600 text-xs font-semibold text-white hover:bg-emerald-700"
                       >
                         <CheckCircle2 className="h-3.5 w-3.5" />
-                        Approve
+                        {t('Approve')}
                       </button>
                       <button
                         type="button"
@@ -456,7 +458,7 @@ const Applications = () => {
                         className="inline-flex h-8 flex-1 items-center justify-center gap-1 rounded-lg border border-rose-200 bg-rose-50 text-xs font-semibold text-rose-600 hover:bg-rose-600 hover:text-white"
                       >
                         <XCircle className="h-3.5 w-3.5" />
-                        Reject
+                        {t('Reject')}
                       </button>
                     </>
                   )}
@@ -470,9 +472,9 @@ const Applications = () => {
           <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600">
             <UserCheck className="h-5 w-5" />
           </div>
-          <p className="mt-3 text-sm font-bold text-slate-900">No residents yet</p>
+          <p className="mt-3 text-sm font-bold text-slate-900">{t('No residents yet')}</p>
           <p className="mt-1 text-xs text-slate-500">
-            Approve a pending application to assign a bed to a resident.
+            {t('Approve a pending application to assign a bed to a resident.')}
           </p>
         </div>
       ) : (
@@ -483,7 +485,7 @@ const Applications = () => {
                 <div>
                   <h3 className="text-sm font-bold text-slate-900">{tenant.name}</h3>
                   <p className="text-xs font-medium text-indigo-600">
-                    {tenant.pgName} · Room {tenant.roomNumber}
+                    {tenant.pgName} · {t('Room')} {tenant.roomNumber}
                   </p>
                 </div>
                 <span
@@ -491,7 +493,7 @@ const Applications = () => {
                     STATUS_BADGE[tenant.status] || 'bg-slate-100 text-slate-600'
                   }`}
                 >
-                  {tenant.status}
+                  {t(tenant.status)}
                 </span>
               </div>
               <div className="mt-3 flex items-center justify-between text-xs text-slate-600">
@@ -509,7 +511,7 @@ const Applications = () => {
                     className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 text-xs font-semibold text-rose-600 transition hover:bg-rose-600 hover:text-white"
                   >
                     <UserMinus className="h-3.5 w-3.5" />
-                    Mark Vacated
+                    {t('Mark Vacated')}
                   </button>
                 </div>
               )}
@@ -538,37 +540,37 @@ const Applications = () => {
             </div>
             <dl className="mt-4 space-y-2.5 text-xs">
               <div className="flex justify-between rounded-xl bg-slate-50 px-3 py-2">
-                <dt className="text-slate-500">Mobile</dt>
+                <dt className="text-slate-500">{t('Mobile')}</dt>
                 <dd className="font-semibold text-slate-900">{viewingApp.mobileNumber}</dd>
               </div>
               <div className="flex justify-between rounded-xl bg-slate-50 px-3 py-2">
-                <dt className="text-slate-500">Email</dt>
+                <dt className="text-slate-500">{t('Email')}</dt>
                 <dd className="font-semibold text-slate-900">{viewingApp.email}</dd>
               </div>
               <div className="flex justify-between rounded-xl bg-slate-50 px-3 py-2">
-                <dt className="text-slate-500">Father&apos;s Name</dt>
+                <dt className="text-slate-500">{t("Father's Name")}</dt>
                 <dd className="font-semibold text-slate-900">{viewingApp.fatherName}</dd>
               </div>
               {viewingApp.rejectionReason && (
                 <div className="rounded-xl bg-rose-50 px-3 py-2 text-rose-700">
-                  Reason: {viewingApp.rejectionReason}
+                  {t('Reason')}: {viewingApp.rejectionReason}
                 </div>
               )}
             </dl>
             {(viewingApp.aadhaarFrontUrl || viewingApp.aadhaarBackUrl) && (
               <div className="mt-4 space-y-3">
-                <p className="text-xs font-semibold text-slate-700">Aadhaar Documents</p>
+                <p className="text-xs font-semibold text-slate-700">{t('Aadhaar Documents')}</p>
                 {viewingApp.aadhaarFrontUrl && (
                   <img
                     src={resolveAssetUrl(viewingApp.aadhaarFrontUrl)}
-                    alt="Aadhaar Front"
+                    alt={t('Aadhaar Front')}
                     className="h-40 w-full rounded-xl border border-slate-200 object-cover"
                   />
                 )}
                 {viewingApp.aadhaarBackUrl && (
                   <img
                     src={resolveAssetUrl(viewingApp.aadhaarBackUrl)}
-                    alt="Aadhaar Back"
+                    alt={t('Aadhaar Back')}
                     className="h-40 w-full rounded-xl border border-slate-200 object-cover"
                   />
                 )}
@@ -585,7 +587,7 @@ const Applications = () => {
           <div className="relative z-10 w-full rounded-t-3xl border-t border-slate-200 bg-white p-5 shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
-                <h2 className="text-base font-bold text-slate-900">Approve &amp; Assign Room</h2>
+                <h2 className="text-base font-bold text-slate-900">{t('Approve & Assign Room')}</h2>
                 <p className="text-xs text-slate-500">{approvingApp.name} · {approvingApp.pgName}</p>
               </div>
               <button
@@ -600,7 +602,7 @@ const Applications = () => {
             {roomsForApprovingPg.length === 0 ? (
               <div className="mt-4 space-y-3">
                 <p className="rounded-xl bg-amber-50 p-3 text-xs font-medium text-amber-800">
-                  No rooms with available beds found in {approvingApp.pgName}. Add rooms first to approve this application.
+                  {t('No rooms with available beds found in')} {approvingApp.pgName}. {t('Add rooms first to approve this application.')}
                 </p>
                 <button
                   type="button"
@@ -611,13 +613,13 @@ const Applications = () => {
                   }}
                   className="h-11 w-full rounded-xl bg-indigo-600 text-xs font-semibold text-white"
                 >
-                  Add Rooms to {approvingApp.pgName}
+                  {t('Add Rooms to')} {approvingApp.pgName}
                 </button>
               </div>
             ) : (
               <form onSubmit={handleApproveSubmit} className="mt-4 space-y-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700">Select Room *</label>
+                  <label className="block text-xs font-semibold text-slate-700">{t('Select Room')} *</label>
                   <select
                     required
                     value={selectedRoomId}
@@ -626,7 +628,7 @@ const Applications = () => {
                   >
                     {roomsForApprovingPg.map((r) => (
                       <option key={r.id} value={r.id}>
-                        Room {r.roomNumber} ({r.roomType}) · {r.bedCapacity - r.occupiedBeds} bed(s) free
+                        {t('Room')} {r.roomNumber} ({t(r.roomType)}) · {r.bedCapacity - r.occupiedBeds} {t('bed(s) free')}
                       </option>
                     ))}
                   </select>
@@ -639,12 +641,12 @@ const Applications = () => {
                     onChange={(e) => handleToggleIncludeFood(e.target.checked)}
                     className="h-4 w-4 rounded border-slate-300 text-indigo-600"
                   />
-                  Include Food Rent in monthly total
+                  {t('Include Food Rent in monthly total')}
                 </label>
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700">
-                    Monthly Rent (₹) *
+                    {t('Monthly Rent')} (₹) *
                   </label>
                   <input
                     type="number"
@@ -661,7 +663,7 @@ const Applications = () => {
                   disabled={actionBusy}
                   className="h-11 w-full rounded-xl bg-emerald-600 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-60"
                 >
-                  {actionBusy ? 'Approving...' : 'Confirm & Assign Bed'}
+                  {actionBusy ? t('Approving...') : t('Confirm & Assign Bed')}
                 </button>
               </form>
             )}
@@ -674,14 +676,14 @@ const Applications = () => {
         <div className="fixed inset-0 z-50 mx-auto flex max-w-[440px] items-end justify-center">
           <div onClick={() => !actionBusy && setRejectingApp(null)} className="fixed inset-0 bg-slate-900/45" />
           <div className="relative z-10 w-full rounded-t-3xl border-t border-slate-200 bg-white p-5 shadow-2xl">
-            <h2 className="text-base font-bold text-slate-900">Reject Application?</h2>
+            <h2 className="text-base font-bold text-slate-900">{t('Reject Application?')}</h2>
             <p className="mt-1 text-xs text-slate-500">{rejectingApp.name} · {rejectingApp.pgName}</p>
             <form onSubmit={handleRejectSubmit} className="mt-4 space-y-4">
               <textarea
                 rows={2}
                 value={rejectReason}
                 onChange={(e) => setRejectReason(e.target.value)}
-                placeholder="Optional reason (e.g. No beds available)"
+                placeholder={t('Optional reason (e.g. No beds available)')}
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs outline-none focus:border-indigo-500"
               />
               <div className="grid grid-cols-2 gap-2.5">
@@ -690,14 +692,14 @@ const Applications = () => {
                   onClick={() => setRejectingApp(null)}
                   className="h-10 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700"
                 >
-                  Cancel
+                  {t('Cancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={actionBusy}
                   className="h-10 rounded-xl bg-rose-600 text-xs font-semibold text-white hover:bg-rose-700"
                 >
-                  {actionBusy ? 'Rejecting...' : 'Reject'}
+                  {actionBusy ? t('Rejecting...') : t('Reject')}
                 </button>
               </div>
             </form>
@@ -711,7 +713,7 @@ const Applications = () => {
           <div onClick={() => !actionBusy && setWalkinOpen(false)} className="fixed inset-0 bg-slate-900/45" />
           <div className="relative z-10 w-full rounded-t-3xl border-t border-slate-200 bg-white p-5 shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h2 className="text-base font-bold text-slate-900">Add Walk-in Application</h2>
+              <h2 className="text-base font-bold text-slate-900">{t('Add Walk-in Application')}</h2>
               <button
                 type="button"
                 onClick={() => setWalkinOpen(false)}
@@ -736,7 +738,7 @@ const Applications = () => {
               <input
                 type="text"
                 required
-                placeholder="Applicant Full Name *"
+                placeholder={t('Applicant Full Name *')}
                 value={walkinForm.name}
                 onChange={(e) => setWalkinForm({ ...walkinForm, name: e.target.value })}
                 className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs outline-none focus:border-indigo-500"
@@ -744,14 +746,14 @@ const Applications = () => {
               <input
                 type="tel"
                 required
-                placeholder="Mobile Number *"
+                placeholder={t('Mobile Number *')}
                 value={walkinForm.mobileNumber}
                 onChange={(e) => setWalkinForm({ ...walkinForm, mobileNumber: e.target.value })}
                 className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs outline-none focus:border-indigo-500"
               />
               <input
                 type="email"
-                placeholder="Email (Optional)"
+                placeholder={t('Email (Optional)')}
                 value={walkinForm.email}
                 onChange={(e) => setWalkinForm({ ...walkinForm, email: e.target.value })}
                 className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs outline-none focus:border-indigo-500"
@@ -759,7 +761,7 @@ const Applications = () => {
               <input
                 type="text"
                 required
-                placeholder="Father's Name *"
+                placeholder={t("Father's Name *")}
                 value={walkinForm.fatherName}
                 onChange={(e) => setWalkinForm({ ...walkinForm, fatherName: e.target.value })}
                 className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs outline-none focus:border-indigo-500"
@@ -769,7 +771,7 @@ const Applications = () => {
                 disabled={actionBusy}
                 className="h-11 w-full rounded-xl bg-indigo-600 text-xs font-semibold text-white hover:bg-indigo-700"
               >
-                {actionBusy ? 'Saving...' : 'Save Application'}
+                {actionBusy ? t('Saving...') : t('Save Application')}
               </button>
             </form>
           </div>

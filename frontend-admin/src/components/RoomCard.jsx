@@ -1,4 +1,5 @@
 import { BedDouble, Edit3, Eye, Trash2 } from 'lucide-react';
+import { useLanguage } from '../context/languageStore';
 
 const formatRoomLabel = (roomNumber) =>
   /room/i.test(String(roomNumber || '')) ? roomNumber : `Room ${roomNumber}`;
@@ -6,6 +7,7 @@ const formatRoomLabel = (roomNumber) =>
 const formatCurrency = (val) => `₹${Number(val || 0).toLocaleString('en-IN')}`;
 
 const RoomCard = ({ room, pgLabel, onView, onEdit, onDelete }) => {
+  const { t } = useLanguage();
   const occupied = Number(room.occupiedBeds || 0);
   const capacity = Number(room.bedCapacity || 0);
   const freeBeds = Math.max(0, capacity - occupied);
@@ -19,7 +21,7 @@ const RoomCard = ({ room, pgLabel, onView, onEdit, onDelete }) => {
               {formatRoomLabel(room.roomNumber)}
             </h3>
             <p className="text-xs font-medium text-indigo-600">
-              {room.roomType}
+              {t(room.roomType)}
               {pgLabel ? ` · ${pgLabel}` : ''}
             </p>
           </div>
@@ -31,17 +33,17 @@ const RoomCard = ({ room, pgLabel, onView, onEdit, onDelete }) => {
             }`}
           >
             <BedDouble className="h-3.5 w-3.5" />
-            {occupied}/{capacity} Beds
+            {occupied}/{capacity} {t('Beds')}
           </span>
         </div>
 
         <div className="mt-3 grid grid-cols-2 gap-2 rounded-xl bg-slate-50 p-2.5 text-xs">
           <div>
-            <p className="text-slate-500">Room Rent Only</p>
+            <p className="text-slate-500">{t('Room Rent Only')}</p>
             <p className="mt-0.5 font-bold text-slate-900">{formatCurrency(room.roomRentOnly)}</p>
           </div>
           <div>
-            <p className="text-slate-500">Food Rent</p>
+            <p className="text-slate-500">{t('Food Rent')}</p>
             <p className="mt-0.5 font-bold text-slate-900">{formatCurrency(room.foodRent)}</p>
           </div>
         </div>
@@ -59,7 +61,7 @@ const RoomCard = ({ room, pgLabel, onView, onEdit, onDelete }) => {
               ))}
             </div>
           ) : (
-            <p className="text-[11px] text-slate-400">No facilities selected</p>
+            <p className="text-[11px] text-slate-400">{t('No facilities selected')}</p>
           )}
         </div>
       </div>
@@ -71,7 +73,7 @@ const RoomCard = ({ room, pgLabel, onView, onEdit, onDelete }) => {
           className="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:text-indigo-600"
         >
           <Eye className="h-3.5 w-3.5" />
-          View
+          {t('View')}
         </button>
 
         <button
@@ -80,7 +82,7 @@ const RoomCard = ({ room, pgLabel, onView, onEdit, onDelete }) => {
           className="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50/70 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-600 hover:text-white"
         >
           <Edit3 className="h-3.5 w-3.5" />
-          Edit
+          {t('Edit')}
         </button>
 
         <button
@@ -89,7 +91,7 @@ const RoomCard = ({ room, pgLabel, onView, onEdit, onDelete }) => {
           className="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-rose-200 bg-rose-50 text-xs font-semibold text-rose-600 transition hover:bg-rose-600 hover:text-white"
         >
           <Trash2 className="h-3.5 w-3.5" />
-          Delete
+          {t('Delete')}
         </button>
       </div>
     </article>

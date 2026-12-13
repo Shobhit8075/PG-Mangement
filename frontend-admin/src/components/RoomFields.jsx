@@ -1,11 +1,13 @@
 import { Check } from 'lucide-react';
+import { useLanguage } from '../context/languageStore';
 
-export const FacilitySelector = ({ facilities, selectedIds, onToggle, idPrefix = 'fac' }) => (
-  <div>
-    <span className="block text-xs font-semibold text-slate-700">Facilities</span>
+export const FacilitySelector = ({ facilities, selectedIds, onToggle, idPrefix = 'fac' }) => {
+  const { t } = useLanguage();
+  return <div>
+    <span className="block text-xs font-semibold text-slate-700">{t('Facilities')}</span>
     {facilities.length === 0 ? (
       <p className="mt-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-500">
-        No facilities available yet.
+        {t('No facilities available yet.')}
       </p>
     ) : (
       <div className="mt-2 grid grid-cols-2 gap-2">
@@ -44,8 +46,8 @@ export const FacilitySelector = ({ facilities, selectedIds, onToggle, idPrefix =
         })}
       </div>
     )}
-  </div>
-);
+  </div>;
+};
 
 export const SharedRoomFields = ({
   values,
@@ -54,12 +56,13 @@ export const SharedRoomFields = ({
   facilities,
   onToggleFacility,
   idPrefix = 'room',
-}) => (
-  <>
+}) => {
+  const { t } = useLanguage();
+  return <>
     <div className="grid grid-cols-2 gap-3">
       <div>
         <label htmlFor={`${idPrefix}-type`} className="block text-xs font-semibold text-slate-700">
-          Room Type
+          {t('Room Type')}
         </label>
         <select
           id={`${idPrefix}-type`}
@@ -69,7 +72,7 @@ export const SharedRoomFields = ({
         >
           {roomTypes.map((type) => (
             <option key={type} value={type}>
-              {type}
+              {t(type)}
             </option>
           ))}
         </select>
@@ -77,7 +80,7 @@ export const SharedRoomFields = ({
 
       <div>
         <label htmlFor={`${idPrefix}-capacity`} className="block text-xs font-semibold text-slate-700">
-          Bed Capacity
+          {t('Bed Capacity')}
         </label>
         <input
           id={`${idPrefix}-capacity`}
@@ -86,14 +89,14 @@ export const SharedRoomFields = ({
           step="1"
           value={values.bedCapacity}
           onChange={(e) => onChange('bedCapacity', e.target.value)}
-          placeholder="e.g. 2"
+          placeholder={t('e.g. 2')}
           className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-100"
         />
       </div>
 
       <div>
         <label htmlFor={`${idPrefix}-rent`} className="block text-xs font-semibold text-slate-700">
-          Room Rent (₹)
+          {t('Room Rent')} (₹)
         </label>
         <input
           id={`${idPrefix}-rent`}
@@ -102,14 +105,14 @@ export const SharedRoomFields = ({
           step="1"
           value={values.roomRentOnly}
           onChange={(e) => onChange('roomRentOnly', e.target.value)}
-          placeholder="e.g. 6500"
+          placeholder={t('e.g. 6500')}
           className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-100"
         />
       </div>
 
       <div>
         <label htmlFor={`${idPrefix}-food`} className="block text-xs font-semibold text-slate-700">
-          Food Rent (₹)
+          {t('Food Rent')} (₹)
         </label>
         <input
           id={`${idPrefix}-food`}
@@ -118,7 +121,7 @@ export const SharedRoomFields = ({
           step="1"
           value={values.foodRent}
           onChange={(e) => onChange('foodRent', e.target.value)}
-          placeholder="e.g. 2500"
+          placeholder={t('e.g. 2500')}
           className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-100"
         />
       </div>
@@ -130,5 +133,5 @@ export const SharedRoomFields = ({
       onToggle={onToggleFacility}
       idPrefix={`${idPrefix}-fac`}
     />
-  </>
-);
+  </>;
+};
