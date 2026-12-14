@@ -716,9 +716,6 @@ const translations = {
     'Single Sharing': 'एक व्यक्ति',
     'Double Sharing': 'दो व्यक्ति',
     'Triple Sharing': 'तीन व्यक्ति',
-    'Four Sharing': 'चार व्यक्ति',
-    'Dormitory': 'हॉल',
-
     'View': 'देखें',
     'Edit': 'बदलें',
     'e.g. 2': 'जैसे: 2',
