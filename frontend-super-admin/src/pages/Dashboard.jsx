@@ -15,6 +15,7 @@ import StatCard from "../components/StatCard";
 import StatusBadge from "../components/StatusBadge";
 import RevenueChart from "../components/RevenueChart";
 import DonutChart from "../components/DonutChart";
+import ThemedDropdown from "../components/ThemedDropdown";
 import { revenueSeries7Months, revenueSeriesYear } from "../data/mockData";
 import { formatDate, formatINR } from "../utils/formatters";
 
@@ -136,14 +137,15 @@ const Dashboard = () => {
                 Monthly recurring subscription & commission revenue
               </p>
             </div>
-            <select
+            <ThemedDropdown
               value={timeframe}
               onChange={(e) => setTimeframe(e.target.value)}
-              className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-700 outline-none focus:border-indigo-500"
+              size="md"
+              buttonClassName="text-sm font-medium"
             >
               <option value="7m">Last 7 Months</option>
               <option value="1y">This Year (12 Months)</option>
-            </select>
+            </ThemedDropdown>
           </div>
 
           <RevenueChart data={chartData} />

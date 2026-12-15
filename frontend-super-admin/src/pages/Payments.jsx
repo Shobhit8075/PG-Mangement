@@ -10,6 +10,7 @@ import {
 import { useAdmin } from "../context/adminStore";
 import StatusBadge from "../components/StatusBadge";
 import InvoiceModal from "../components/InvoiceModal";
+import ThemedDropdown from "../components/ThemedDropdown";
 import { exportToCSV, formatDate, formatINR } from "../utils/formatters";
 
 const Payments = () => {
@@ -122,28 +123,30 @@ const Payments = () => {
             />
           </div>
 
-          <select
+          <ThemedDropdown
             value={typeFilter}
             onChange={(e) => setTypeFilter(e.target.value)}
-            className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-700 outline-none"
+            size="md"
+            buttonClassName="text-sm font-medium"
           >
             <option value="All">All Types</option>
             <option value="Subscription">Subscription</option>
             <option value="Platform Commission">Platform Commission</option>
             <option value="Setup Fee">Setup Fee</option>
-          </select>
+          </ThemedDropdown>
 
-          <select
+          <ThemedDropdown
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-700 outline-none"
+            size="md"
+            buttonClassName="text-sm font-medium"
           >
             <option value="All">All Statuses</option>
             <option value="Paid">Paid</option>
             <option value="Pending">Pending</option>
             <option value="Failed">Failed</option>
             <option value="Refunded">Refunded</option>
-          </select>
+          </ThemedDropdown>
         </div>
 
         <button

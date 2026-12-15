@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { LanguageContext } from './languageStore';
 
 const LANGUAGE_KEY = 'stayease_owner_language';
-const EASY_READ_KEY = 'stayease_owner_easy_read';
 
 const translations = {
   hinglish: {
@@ -897,28 +896,17 @@ export const LanguageProvider = ({ children }) => {
     const saved = localStorage.getItem(LANGUAGE_KEY);
     return ['en', 'hinglish', 'hi'].includes(saved) ? saved : 'en';
   });
-  const [easyRead, setEasyRead] = useState(
-    () => localStorage.getItem(EASY_READ_KEY) !== 'false'
-  );
-
   useEffect(() => {
     localStorage.setItem(LANGUAGE_KEY, language);
     document.documentElement.lang =
       language === 'hi' ? 'hi' : language === 'hinglish' ? 'hi-Latn' : 'en';
   }, [language]);
 
-  useEffect(() => {
-    localStorage.setItem(EASY_READ_KEY, String(easyRead));
-    document.documentElement.dataset.easyRead = String(easyRead);
-  }, [easyRead]);
-
   const value = useMemo(() => ({
     language,
     setLanguage,
-    easyRead,
-    setEasyRead,
     t: (text) => translations[language]?.[text] || text,
-  }), [language, easyRead]);
+  }), [language]);
 
   return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
 };

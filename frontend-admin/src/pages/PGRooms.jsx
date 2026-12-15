@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Loader2, Plus } from 'lucide-react';
+import { Loader2, Plus } from 'lucide-react';
 import api from '../api/client';
 import { SharedRoomFields } from '../components/RoomFields';
 import { useLanguage } from '../context/languageStore';
@@ -220,15 +220,6 @@ const PGRooms = () => {
 
   return (
     <div className="space-y-4 p-4 pb-8">
-      <button
-        type="button"
-        onClick={() => navigate(`/pgs/${idOrSlug}`)}
-        className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:text-indigo-600"
-      >
-        <ArrowLeft className="h-4 w-4" />
-        {t('Back')}
-      </button>
-
       {loading ? (
         <div className="flex items-center justify-center rounded-2xl border border-slate-200 bg-white py-16 text-sm text-slate-500">
           <Loader2 className="mr-2 h-4 w-4 animate-spin text-indigo-600" />
@@ -240,16 +231,6 @@ const PGRooms = () => {
         </div>
       ) : (
         <>
-          <header className="rounded-2xl bg-gradient-to-br from-indigo-600 to-indigo-700 p-5 text-white shadow-sm">
-            <p className="text-[11px] font-semibold tracking-wider text-indigo-200 uppercase">
-              {pg?.name}
-            </p>
-            <h1 className="mt-0.5 text-xl font-bold tracking-tight">{t('Room Management')}</h1>
-            <p className="mt-1 text-xs text-indigo-100/90">
-              {t('Add single or bulk rooms for this PG property.')}
-            </p>
-          </header>
-
           <section className="rounded-2xl border border-slate-200 bg-white p-4">
             <div
               role="tablist"

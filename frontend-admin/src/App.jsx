@@ -12,6 +12,7 @@ import Applications from './pages/Applications';
 import Ledger from './pages/Ledger';
 import PublicApplication from './pages/PublicApplication';
 import Profile from './pages/Profile';
+import Notifications from './pages/Notifications';
 import { useLanguage } from './context/languageStore';
 
 const AuthGate = ({ requireAuth }) => {
@@ -55,6 +56,7 @@ const App = () => (
             <Route path="/applications" element={<Applications />} />
             <Route path="/ledger" element={<Ledger />} />
             <Route path="/profile" element={<Profile />} />
+            <Route path="/notifications" element={<Notifications />} />
           </Route>
         </Route>
 

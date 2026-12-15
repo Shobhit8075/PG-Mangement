@@ -12,6 +12,7 @@ import {
 import { useAdmin } from "../context/adminStore";
 import StatusBadge from "../components/StatusBadge";
 import Modal from "../components/Modal";
+import ThemedDropdown from "../components/ThemedDropdown";
 import { formatDate, formatINR } from "../utils/formatters";
 
 const PLAN_DURATIONS = {
@@ -175,16 +176,17 @@ const Subscriptions = () => {
                 <label htmlFor="template-cycle" className="mb-1.5 block text-sm font-semibold text-slate-700">
                   Plan Type *
                 </label>
-                <select
+                <ThemedDropdown
                   id="template-cycle"
                   value={templateForm.cycle}
                   onChange={(e) => handlePlanTypeChange(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-500"
+                  size="lg"
+                  buttonClassName="bg-white"
                 >
                   {Object.keys(PLAN_DURATIONS).map((cycle) => (
                     <option key={cycle} value={cycle}>{cycle}</option>
                   ))}
-                </select>
+                </ThemedDropdown>
               </div>
               <div>
                 <label htmlFor="template-duration" className="mb-1.5 block text-sm font-semibold text-slate-700">
@@ -324,10 +326,11 @@ const Subscriptions = () => {
             />
           </div>
 
-          <select
+          <ThemedDropdown
             value={planFilter}
             onChange={(e) => setPlanFilter(e.target.value)}
-            className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-700 outline-none"
+            size="md"
+            buttonClassName="text-sm font-medium"
           >
             <option value="All">All Plans</option>
             {subscriptionTemplates.map((template) => (
@@ -340,12 +343,13 @@ const Subscriptions = () => {
                 {p.name}
               </option>
             ))}
-          </select>
+          </ThemedDropdown>
 
-          <select
+          <ThemedDropdown
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-700 outline-none"
+            size="md"
+            buttonClassName="text-sm font-medium"
           >
             <option value="All">All Statuses</option>
             <option value="Active">Active</option>
@@ -353,7 +357,7 @@ const Subscriptions = () => {
             <option value="Pending">Pending</option>
             <option value="Expired">Expired</option>
             <option value="Cancelled">Cancelled</option>
-          </select>
+          </ThemedDropdown>
         </div>
       </div>
 

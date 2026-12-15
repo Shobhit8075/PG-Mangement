@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
-  ArrowLeft,
   BedDouble,
   Building2,
   ChevronRight,
@@ -16,6 +15,7 @@ import {
 } from 'lucide-react';
 import api from '../api/client';
 import QrPreviewModal from '../components/QrPreviewModal';
+import ThemedDropdown from '../components/ThemedDropdown';
 import { useLanguage } from '../context/languageStore';
 
 const AddPGModal = ({ open, onClose, onCreated }) => {
@@ -127,16 +127,18 @@ const AddPGModal = ({ open, onClose, onCreated }) => {
             <label htmlFor="pg-type" className="block text-xs font-semibold text-slate-700">
               {t('PG Category')}
             </label>
-            <select
+            <ThemedDropdown
               id="pg-type"
               value={type}
               onChange={(e) => setType(e.target.value)}
-              className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-100"
+              className="mt-1.5"
+              size="lg"
+              buttonClassName="px-3.5"
             >
               <option value="Co-living">{t('Co-living')}</option>
               <option value="Boys">{t('Boys')}</option>
               <option value="Girls">{t('Girls')}</option>
-            </select>
+            </ThemedDropdown>
           </div>
 
           <div>
@@ -340,33 +342,6 @@ const ManagePG = () => {
 
   return (
     <div className="space-y-4 p-4">
-      <button
-        type="button"
-        onClick={() => navigate(-1)}
-        className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:text-indigo-600"
-      >
-        <ArrowLeft className="h-4 w-4" />
-        {t('Back')}
-      </button>
-
-      {/* Indigo Header Card */}
-      <header className="rounded-2xl bg-gradient-to-br from-indigo-600 to-indigo-700 p-5 text-white shadow-sm">
-        <div className="flex items-center justify-between gap-4">
-          <div>
-            <p className="text-[11px] font-semibold tracking-wider text-indigo-200 uppercase">
-              {t('PG Portfolio')}
-            </p>
-            <h1 className="mt-0.5 text-xl font-bold tracking-tight">{t('Manage PGs')}</h1>
-            <p className="mt-1 text-xs text-indigo-100/90">
-              {t('Manage room & bed availability, share application forms, and download QR posters.')}
-            </p>
-          </div>
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/15 text-white">
-            <Building2 className="h-5 w-5" />
-          </div>
-        </div>
-      </header>
-
       {/* Search Bar & + Add PG Button */}
       <div className="flex items-center gap-2.5">
         <div className="relative flex-1">

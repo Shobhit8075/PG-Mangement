@@ -7,6 +7,7 @@ const Tenant = require("../models/Tenant");
 const RentLedger = require("../models/RentLedger");
 const OwnerNotification = require("../models/OwnerNotification");
 const { parseMultipartForm } = require("../utils/multipartUpload");
+const { sendGuestApplicationNotification } = require("../services/guestApplicationNotification");
 
 const ROOM_TYPES = [
   "Single Sharing",
@@ -204,17 +205,31 @@ const formatPgResponse = (pgDoc, statsMap, ownerInfo) => {
 
 const toIsoDate = (date) => date.toISOString().slice(0, 10);
 
+const normalizeDateKey = (value) => {
+  if (!value) return "";
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? "" : toIsoDate(value);
+  }
+
+  const raw = String(value).trim();
+  const isoDate = raw.match(/^(\d{4}-\d{2}-\d{2})/);
+  if (isoDate) return isoDate[1];
+
+  const parsed = new Date(raw);
+  return Number.isNaN(parsed.getTime()) ? "" : toIsoDate(parsed);
+};
+
 const buildCollectionChart = (paidEntries) => {
   const today = new Date();
-  today.setHours(0, 0, 0, 0);
+  today.setUTCHours(0, 0, 0, 0);
 
   // Day: last 7 days
   const dayBuckets = [];
   for (let i = 6; i >= 0; i -= 1) {
     const d = new Date(today);
-    d.setDate(today.getDate() - i);
+    d.setUTCDate(today.getUTCDate() - i);
     const iso = toIsoDate(d);
-    const label = d.toLocaleDateString("en-IN", { weekday: "short" });
+    const label = d.toLocaleDateString("en-IN", { weekday: "short", timeZone: "UTC" });
     dayBuckets.push({ iso, label, amount: 0 });
   }
   const dayMap = new Map(dayBuckets.map((b) => [b.iso, b]));
@@ -223,9 +238,9 @@ const buildCollectionChart = (paidEntries) => {
   const weekBuckets = [];
   for (let w = 3; w >= 0; w -= 1) {
     const end = new Date(today);
-    end.setDate(today.getDate() - w * 7);
+    end.setUTCDate(today.getUTCDate() - w * 7);
     const start = new Date(end);
-    start.setDate(end.getDate() - 6);
+    start.setUTCDate(end.getUTCDate() - 6);
     weekBuckets.push({
       startIso: toIsoDate(start),
       endIso: toIsoDate(end),
@@ -237,15 +252,15 @@ const buildCollectionChart = (paidEntries) => {
   // Month: last 6 calendar months
   const monthBuckets = [];
   for (let m = 5; m >= 0; m -= 1) {
-    const d = new Date(today.getFullYear(), today.getMonth() - m, 1);
-    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-    const label = d.toLocaleDateString("en-IN", { month: "short" });
+    const d = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - m, 1));
+    const key = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+    const label = d.toLocaleDateString("en-IN", { month: "short", timeZone: "UTC" });
     monthBuckets.push({ key, label, amount: 0 });
   }
   const monthMap = new Map(monthBuckets.map((b) => [b.key, b]));
 
   for (const entry of paidEntries) {
-    const paidDate = entry.paidDate || entry.dueDate || "";
+    const paidDate = normalizeDateKey(entry.paidDate || entry.dueDate);
     const amount = Number(entry.amount) || 0;
     if (!paidDate || amount <= 0) continue;
 
@@ -308,7 +323,7 @@ exports.getDashboardHome = asyncHandler(async (req, res) => {
     const amount = Number(entry.amount) || 0;
     if (entry.status === "Paid") {
       paidEntries.push(entry);
-      if (entry.paidDate === todayIso) {
+      if (normalizeDateKey(entry.paidDate) === todayIso) {
         todayCollected += amount;
       }
     } else if (entry.status === "Pending") {
@@ -1123,10 +1138,14 @@ exports.approveApplication = asyncHandler(async (req, res) => {
     `${application.name} approved and assigned to Room ${room.roomNumber} (${pg.name}).`,
     "/ledger"
   );
+  const guestNotification = await sendGuestApplicationNotification(application, "Approved", {
+    roomNumber: room.roomNumber,
+  });
 
   return res.status(200).json({
     success: true,
     message: `Approved and assigned to Room ${room.roomNumber}`,
+    ...(guestNotification.warning ? { warning: guestNotification.warning } : {}),
     data: {
       application: application.toJSON(),
       tenant: tenant.toJSON(),
@@ -1158,10 +1177,14 @@ exports.rejectApplication = asyncHandler(async (req, res) => {
   application.rejectionReason = String(req.body?.reason || "").trim();
   application.reviewedAt = new Date();
   await application.save();
+  const guestNotification = await sendGuestApplicationNotification(application, "Rejected", {
+    reason: application.rejectionReason,
+  });
 
   return res.status(200).json({
     success: true,
     message: "Application rejected",
+    ...(guestNotification.warning ? { warning: guestNotification.warning } : {}),
     data: { application: application.toJSON() },
   });
 });
@@ -1249,7 +1272,7 @@ exports.getLedger = asyncHandler(async (req, res) => {
     if (item.status === "Paid") {
       totalCollected += amt;
       paidCount += 1;
-      if (item.paidDate === todayIso) todayCollected += amt;
+      if (normalizeDateKey(item.paidDate) === todayIso) todayCollected += amt;
     } else {
       pendingTotal += amt;
       pendingCount += 1;

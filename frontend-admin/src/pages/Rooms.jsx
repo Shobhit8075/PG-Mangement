@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, BedDouble, Building2, DoorOpen, Loader2, Plus, Search, X } from 'lucide-react';
+import { Building2, DoorOpen, Loader2, Plus, Search, X } from 'lucide-react';
 import api from '../api/client';
 import RoomCard from '../components/RoomCard';
 import { DeleteRoomDialog, EditRoomModal, ViewRoomModal } from '../components/RoomModals';
 import { useLanguage } from '../context/languageStore';
+import ThemedDropdown from '../components/ThemedDropdown';
 
 const DEFAULT_ROOM_TYPES = ['Single Sharing', 'Double Sharing', 'Triple Sharing'];
 
@@ -143,32 +144,6 @@ const Rooms = () => {
 
   return (
     <div className="space-y-4 p-4">
-      <button
-        type="button"
-        onClick={() => navigate(-1)}
-        className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:text-indigo-600"
-      >
-        <ArrowLeft className="h-4 w-4" />
-        {t('Back')}
-      </button>
-
-      <header className="rounded-2xl bg-gradient-to-br from-indigo-600 to-indigo-700 p-5 text-white shadow-sm">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <p className="text-[11px] font-semibold tracking-wider text-indigo-200 uppercase">
-              {t('Inventory')}
-            </p>
-            <h1 className="mt-0.5 text-xl font-bold tracking-tight">{t('Rooms & Beds')}</h1>
-            <p className="mt-1 text-xs text-indigo-100/90">
-              {t('Monitor occupancy, rents, and bed availability across all PGs.')}
-            </p>
-          </div>
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/15">
-            <BedDouble className="h-5 w-5" />
-          </div>
-        </div>
-      </header>
-
       <div className="grid grid-cols-3 gap-2.5">
         {[
           [t('Rooms'), stats.totalRooms, 'text-slate-900'],
@@ -215,10 +190,11 @@ const Rooms = () => {
         </div>
 
         <div className="grid grid-cols-2 gap-2">
-          <select
+          <ThemedDropdown
             value={pgFilter}
             onChange={(e) => setPgFilter(e.target.value)}
-            className="h-9 rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-xs font-medium text-slate-700 outline-none focus:border-indigo-500"
+            size="sm"
+            buttonClassName="font-medium"
           >
             <option value="All">{t('All PGs')}</option>
             {pgs.map((pg) => (
@@ -226,17 +202,18 @@ const Rooms = () => {
                 {pg.name}
               </option>
             ))}
-          </select>
+          </ThemedDropdown>
 
-          <select
+          <ThemedDropdown
             value={availabilityFilter}
             onChange={(e) => setAvailabilityFilter(e.target.value)}
-            className="h-9 rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-xs font-medium text-slate-700 outline-none focus:border-indigo-500"
+            size="sm"
+            buttonClassName="font-medium"
           >
             <option value="all">{t('All Availability')}</option>
             <option value="available">{t('Beds Available')}</option>
             <option value="full">{t('Fully Occupied')}</option>
-          </select>
+          </ThemedDropdown>
         </div>
       </div>
 

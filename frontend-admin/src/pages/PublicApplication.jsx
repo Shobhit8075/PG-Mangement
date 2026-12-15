@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
+  Bell,
   CheckCircle2,
   ImagePlus,
   Loader2,
@@ -11,14 +12,50 @@ import {
   Trash2,
   User,
   Users,
+  ShieldCheck,
 } from 'lucide-react';
 import api from '../api/client';
 import { useAuth } from '../context/useAuth';
 import { useLanguage } from '../context/languageStore';
-import { EasyReadToggle, LanguageSwitcher } from '../components/LanguageControls';
 
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
+
+const PublicApplicationHeader = ({ onBack, onNotifications, t }) => (
+  <header className="sticky top-0 z-30 mx-auto flex h-16 w-full max-w-[440px] items-center justify-between border-b border-slate-200 bg-white px-4">
+    <div className="flex items-center gap-3">
+      <button
+        type="button"
+        onClick={onBack}
+        aria-label={t('Go back')}
+        className="rounded-xl p-1.5 text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+      >
+        <ArrowLeft className="h-5 w-5" />
+      </button>
+      <div className="flex items-center gap-2.5">
+        <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-xs">
+          <ShieldCheck className="h-4 w-4" />
+        </div>
+        <div>
+          <span className="block text-sm font-bold tracking-tight text-slate-900">StayEase</span>
+          <span className="block text-[10px] font-semibold tracking-wider text-indigo-600 uppercase">
+            {t('Owner Console')}
+          </span>
+        </div>
+      </div>
+    </div>
+    {onNotifications && (
+      <button
+        type="button"
+        onClick={onNotifications}
+        aria-label={t('Notifications')}
+        className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-600 transition hover:bg-indigo-50 hover:text-indigo-600"
+      >
+        <Bell className="h-4 w-4" />
+      </button>
+    )}
+  </header>
+);
 
 const AadhaarUploadBox = ({ id, label, file, previewUrl, onChange, onRemove }) => {
   const { t } = useLanguage();
@@ -76,6 +113,16 @@ const PublicApplication = () => {
 
   const isAdminFlow = Boolean(admin && location.state?.fromAdmin);
   const returnTo = location.state?.returnTo || '/properties';
+  const handleBack = () => {
+    if (isAdminFlow) {
+      navigate(returnTo);
+    } else if (window.history.state?.idx > 0) {
+      navigate(-1);
+    } else {
+      navigate('/');
+    }
+  };
+  const handleOpenNotifications = admin ? () => navigate('/notifications') : null;
 
   const [pgState, setPgState] = useState({ slug: '', pg: null, error: '' });
   const loadingPg = pgState.slug !== slug;
@@ -225,46 +272,35 @@ const PublicApplication = () => {
 
   if (loadingPg) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-100 p-4 text-sm text-slate-500">
-        <Loader2 className="mr-2 h-4 w-4 animate-spin text-indigo-600" />
-        {t('Loading application form...')}
+      <div className="min-h-screen bg-slate-100">
+        <PublicApplicationHeader onBack={handleBack} onNotifications={handleOpenNotifications} t={t} />
+        <div className="flex min-h-[calc(100vh-4rem)] items-center justify-center p-4 text-sm text-slate-500">
+          <Loader2 className="mr-2 h-4 w-4 animate-spin text-indigo-600" />
+          {t('Loading application form...')}
+        </div>
       </div>
     );
   }
 
   if (pgError || !pg) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-100 p-4">
-        <div className="w-full max-w-[440px] rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm">
-          <div className="mb-3 space-y-2 text-left">
-            <LanguageSwitcher />
-            <EasyReadToggle />
+      <div className="min-h-screen bg-slate-100">
+        <PublicApplicationHeader onBack={handleBack} onNotifications={handleOpenNotifications} t={t} />
+        <div className="flex min-h-[calc(100vh-4rem)] items-center justify-center p-4">
+          <div className="w-full max-w-[440px] rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm">
+            <h1 className="text-lg font-bold text-slate-900">{t('Form Unavailable')}</h1>
+            <p className="mt-1.5 text-sm text-slate-500">{t(pgError || 'Invalid PG link.')}</p>
           </div>
-          <h1 className="text-lg font-bold text-slate-900">{t('Form Unavailable')}</h1>
-          <p className="mt-1.5 text-sm text-slate-500">{t(pgError || 'Invalid PG link.')}</p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-slate-100 px-3 py-5 sm:py-8">
-      <div className="mx-auto w-full max-w-[440px] space-y-3">
-        <div className="space-y-2">
-          <LanguageSwitcher />
-          <EasyReadToggle />
-        </div>
-        {isAdminFlow && (
-          <button
-            type="button"
-            onClick={() => navigate(returnTo)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:text-indigo-600"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            {t('Back to Manage PG')}
-          </button>
-        )}
-
+    <div className="min-h-screen bg-slate-100">
+      <PublicApplicationHeader onBack={handleBack} onNotifications={handleOpenNotifications} t={t} />
+      <main className="px-3 py-4 sm:py-8">
+      <div className="mx-auto w-full max-w-[440px]">
         <div className="w-full overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-lg">
           <header className="bg-gradient-to-br from-indigo-600 to-indigo-700 px-5 py-6 text-white">
             <p className="text-[11px] font-semibold tracking-widest text-indigo-200 uppercase">
@@ -404,6 +440,7 @@ const PublicApplication = () => {
           )}
         </div>
       </div>
+      </main>
     </div>
   );
 };

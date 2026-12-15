@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  ArrowLeft,
   CheckCircle2,
   Eye,
   FileText,
@@ -11,12 +10,12 @@ import {
   Search,
   UserCheck,
   UserMinus,
-  Users,
   X,
   XCircle,
 } from 'lucide-react';
 import api, { resolveAssetUrl } from '../api/client';
 import { useLanguage } from '../context/languageStore';
+import ThemedDropdown from '../components/ThemedDropdown';
 
 const STATUS_BADGE = {
   Pending: 'bg-amber-50 text-amber-700',
@@ -196,6 +195,7 @@ const Applications = () => {
         monthlyRent: Number(customRent) || 0,
       });
       setToast(res.data?.message || 'Application approved.');
+      setError(res.data?.warning || '');
       setApprovingApp(null);
       await loadData();
     } catch (err) {
@@ -214,6 +214,7 @@ const Applications = () => {
         reason: rejectReason.trim(),
       });
       setToast(res.data?.message || 'Application rejected.');
+      setError(res.data?.warning || '');
       setRejectingApp(null);
       setRejectReason('');
       await loadData();
@@ -265,32 +266,6 @@ const Applications = () => {
 
   return (
     <div className="space-y-4 p-4">
-      <button
-        type="button"
-        onClick={() => navigate(-1)}
-        className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:text-indigo-600"
-      >
-        <ArrowLeft className="h-4 w-4" />
-        {t('Back')}
-      </button>
-
-      <header className="rounded-2xl bg-gradient-to-br from-indigo-600 to-indigo-700 p-5 text-white shadow-sm">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <p className="text-[11px] font-semibold tracking-wider text-indigo-200 uppercase">
-              {t('Onboarding')}
-            </p>
-            <h1 className="mt-0.5 text-xl font-bold tracking-tight">{t('Applications & Residents')}</h1>
-            <p className="mt-1 text-xs text-indigo-100/90">
-              {t('Review QR form requests, assign beds, and manage active tenants.')}
-            </p>
-          </div>
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/15">
-            <Users className="h-5 w-5" />
-          </div>
-        </div>
-      </header>
-
       {/* Main Switcher Tabs */}
       <div className="grid grid-cols-2 rounded-xl bg-slate-200/70 p-1">
         <button
@@ -620,18 +595,17 @@ const Applications = () => {
               <form onSubmit={handleApproveSubmit} className="mt-4 space-y-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700">{t('Select Room')} *</label>
-                  <select
-                    required
+                  <ThemedDropdown
                     value={selectedRoomId}
-                    onChange={(e) => handleRoomPickChange(e.target.value)}
-                    className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm text-slate-900 outline-none focus:border-indigo-500"
-                  >
-                    {roomsForApprovingPg.map((r) => (
-                      <option key={r.id} value={r.id}>
-                        {t('Room')} {r.roomNumber} ({t(r.roomType)}) · {r.bedCapacity - r.occupiedBeds} {t('bed(s) free')}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(event) => handleRoomPickChange(event.target.value)}
+                    placeholder={t('Select Room')}
+                    className="mt-1.5"
+                    size="lg"
+                    options={roomsForApprovingPg.map((r) => ({
+                      value: r.id,
+                      label: `${t('Room')} ${r.roomNumber} (${t(r.roomType)}) - ${r.bedCapacity - r.occupiedBeds} ${t('bed(s) free')}`,
+                    }))}
+                  />
                 </div>
 
                 <label className="flex items-center gap-2 text-xs font-medium text-slate-700">
@@ -723,18 +697,18 @@ const Applications = () => {
               </button>
             </div>
             <form onSubmit={handleWalkinSubmit} className="mt-4 space-y-3">
-              <select
+              <ThemedDropdown
                 required
                 value={walkinForm.pgId}
                 onChange={(e) => setWalkinForm({ ...walkinForm, pgId: e.target.value })}
-                className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs outline-none focus:border-indigo-500"
+                size="md"
               >
                 {pgs.map((pg) => (
                   <option key={pg.id} value={pg.id}>
                     {pg.name}
                   </option>
                 ))}
-              </select>
+              </ThemedDropdown>
               <input
                 type="text"
                 required

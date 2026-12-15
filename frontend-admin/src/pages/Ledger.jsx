@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import {
-  ArrowLeft,
   CalendarPlus,
   CheckCircle2,
   Loader2,
@@ -13,6 +11,7 @@ import {
 } from 'lucide-react';
 import api from '../api/client';
 import { useLanguage } from '../context/languageStore';
+import ThemedDropdown from '../components/ThemedDropdown';
 
 const formatCurrency = (val) => `₹${Number(val || 0).toLocaleString('en-IN')}`;
 
@@ -20,8 +19,6 @@ const PAYMENT_METHODS = ['UPI', 'Cash', 'Bank Transfer', 'Card'];
 
 const Ledger = () => {
   const { t } = useLanguage();
-  const navigate = useNavigate();
-
   const [entries, setEntries] = useState([]);
   const [summary, setSummary] = useState({
     totalCollected: 0,
@@ -234,32 +231,6 @@ const Ledger = () => {
 
   return (
     <div className="space-y-4 p-4">
-      <button
-        type="button"
-        onClick={() => navigate(-1)}
-        className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:text-indigo-600"
-      >
-        <ArrowLeft className="h-4 w-4" />
-        {t('Back')}
-      </button>
-
-      <header className="rounded-2xl bg-gradient-to-br from-indigo-600 to-indigo-700 p-5 text-white shadow-sm">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <p className="text-[11px] font-semibold tracking-wider text-indigo-200 uppercase">
-              {t('Rent & Fees')}
-            </p>
-            <h1 className="mt-0.5 text-xl font-bold tracking-tight">{t('Ledger & Payments')}</h1>
-            <p className="mt-1 text-xs text-indigo-100/90">
-              {t('Track rent dues, generate monthly invoices, and record fee collections.')}
-            </p>
-          </div>
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/15">
-            <ReceiptIndianRupee className="h-5 w-5" />
-          </div>
-        </div>
-      </header>
-
       {/* Summary Cards */}
       <div className="grid grid-cols-3 gap-2.5">
         <div className="rounded-2xl border border-slate-200 bg-white p-3">
@@ -524,10 +495,11 @@ const Ledger = () => {
                   <label className="block text-xs font-semibold text-slate-700">
                     {t('Select Resident (Optional)')}
                   </label>
-                  <select
+                  <ThemedDropdown
                     value={entryForm.tenantId}
                     onChange={(e) => handleTenantSelect(e.target.value)}
-                    className="mt-1 h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs outline-none focus:border-indigo-500"
+                    className="mt-1"
+                    size="md"
                   >
                     <option value="">{t('Custom / Manual Tenant')}</option>
                     {tenants.map((t) => (
@@ -535,24 +507,25 @@ const Ledger = () => {
                         {t.name} (Room {t.roomNumber} · {t.pgName})
                       </option>
                     ))}
-                  </select>
+                  </ThemedDropdown>
                 </div>
               )}
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700">{t('PG Property')} *</label>
-                <select
+                <ThemedDropdown
                   required
                   value={entryForm.pgId}
                   onChange={(e) => setEntryForm({ ...entryForm, pgId: e.target.value })}
-                  className="mt-1 h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs outline-none focus:border-indigo-500"
+                  className="mt-1"
+                  size="md"
                 >
                   {pgs.map((pg) => (
                     <option key={pg.id} value={pg.id}>
                       {pg.name}
                     </option>
                   ))}
-                </select>
+                </ThemedDropdown>
               </div>
 
               <div className="grid grid-cols-2 gap-2.5">
@@ -594,26 +567,26 @@ const Ledger = () => {
               </div>
 
               <div className="grid grid-cols-2 gap-2.5">
-                <select
+                <ThemedDropdown
                   value={entryForm.status}
                   onChange={(e) => setEntryForm({ ...entryForm, status: e.target.value })}
-                  className="h-10 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs outline-none focus:border-indigo-500"
+                  size="md"
                 >
                   <option value="Pending">{t('Mark Pending Due')}</option>
                   <option value="Paid">{t('Already Paid')}</option>
-                </select>
+                </ThemedDropdown>
                 {entryForm.status === 'Paid' && (
-                  <select
+                  <ThemedDropdown
                     value={entryForm.paymentMethod}
                     onChange={(e) => setEntryForm({ ...entryForm, paymentMethod: e.target.value })}
-                    className="h-10 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs outline-none focus:border-indigo-500"
+                    size="md"
                   >
                     {PAYMENT_METHODS.map((m) => (
                       <option key={m} value={m}>
                         {m}
                       </option>
                     ))}
-                  </select>
+                  </ThemedDropdown>
                 )}
               </div>
 

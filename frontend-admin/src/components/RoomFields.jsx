@@ -1,5 +1,6 @@
 import { Check } from 'lucide-react';
 import { useLanguage } from '../context/languageStore';
+import ThemedDropdown from './ThemedDropdown';
 
 export const FacilitySelector = ({ facilities, selectedIds, onToggle, idPrefix = 'fac' }) => {
   const { t } = useLanguage();
@@ -64,18 +65,14 @@ export const SharedRoomFields = ({
         <label htmlFor={`${idPrefix}-type`} className="block text-xs font-semibold text-slate-700">
           {t('Room Type')}
         </label>
-        <select
+        <ThemedDropdown
           id={`${idPrefix}-type`}
           value={values.roomType}
-          onChange={(e) => onChange('roomType', e.target.value)}
-          className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-100"
-        >
-          {roomTypes.map((type) => (
-            <option key={type} value={type}>
-              {t(type)}
-            </option>
-          ))}
-        </select>
+          onChange={(event) => onChange('roomType', event.target.value)}
+          className="mt-1.5"
+          size="lg"
+          options={roomTypes.map((type) => ({ value: type, label: t(type) }))}
+        />
       </div>
 
       <div>

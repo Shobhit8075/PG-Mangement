@@ -15,7 +15,7 @@
   }
 }
 
-html[data-easy-read='true'] {
+html {
   font-size: 112.5%;
 }
 
@@ -34,9 +34,3 @@ textarea {
   touch-action: manipulation;
 }
 
-html[data-easy-read='true'] button:not([aria-label]),
-html[data-easy-read='true'] input:not([type='checkbox']),
-html[data-easy-read='true'] select,
-html[data-easy-read='true'] textarea {
-  min-height: 2.75rem;
-}

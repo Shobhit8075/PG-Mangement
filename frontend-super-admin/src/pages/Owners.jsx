@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { useAdmin } from "../context/adminStore";
 import StatusBadge from "../components/StatusBadge";
+import ThemedDropdown from "../components/ThemedDropdown";
 import Modal from "../components/Modal";
 import InvoiceModal from "../components/InvoiceModal";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -757,28 +758,30 @@ const Owners = () => {
             />
           </div>
 
-          <select
+          <ThemedDropdown
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-700 outline-none focus:border-indigo-500"
+            size="md"
+            buttonClassName="text-sm font-medium"
           >
             <option value="All">All Statuses</option>
             <option value="Active">Active</option>
             <option value="Pending">Pending</option>
             <option value="Suspended">Suspended</option>
-          </select>
+          </ThemedDropdown>
 
-          <select
+          <ThemedDropdown
             value={locationFilter}
             onChange={(e) => setLocationFilter(e.target.value)}
-            className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-700 outline-none focus:border-indigo-500"
+            size="md"
+            buttonClassName="text-sm font-medium"
           >
             {locations.map((c) => (
               <option key={c} value={c}>
                 {c === "All" ? "All Locations" : c}
               </option>
             ))}
-          </select>
+          </ThemedDropdown>
         </div>
 
         <div className="flex items-center gap-2.5">
@@ -986,16 +989,17 @@ const Owners = () => {
                   <label htmlFor="owner-status" className="mb-1.5 block text-xs font-semibold text-slate-700">
                     Account Status
                   </label>
-                  <select
+                  <ThemedDropdown
                     id="owner-status"
                     value={form.status}
                     onChange={(e) => setForm({ ...form, status: e.target.value })}
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-indigo-500"
+                    size="lg"
+                    buttonClassName="bg-white px-3.5"
                   >
                     <option value="Active">Active</option>
                     <option value="Pending">Pending</option>
                     <option value="Suspended">Suspended</option>
-                  </select>
+                  </ThemedDropdown>
                 </div>
               )}
               <div className="sm:col-span-2">

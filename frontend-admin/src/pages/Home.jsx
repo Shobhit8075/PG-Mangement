@@ -53,14 +53,14 @@ const Home = () => {
 
   const cards = [
     {
-      label: t('Available Rooms'),
+      label: t('Free Rooms'),
       value: summary.availableRooms,
       icon: DoorOpen,
       tone: 'bg-indigo-50 text-indigo-600',
       to: '/rooms',
     },
     {
-      label: t('Available Beds'),
+      label: t('Free Beds'),
       value: summary.availableBeds,
       icon: BedDouble,
       tone: 'bg-violet-50 text-violet-600',
