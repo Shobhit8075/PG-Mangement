@@ -41,6 +41,8 @@ export const superAdminApi = {
     apiClient.get("/api/super-admin/subscription-templates"),
   createSubscriptionTemplate: (payload) =>
     apiClient.post("/api/super-admin/subscription-templates", payload),
+  createSubscription: (payload) =>
+    apiClient.post("/api/super-admin/subscriptions", payload),
   updateSubscriptionTemplate: (id, payload) =>
     apiClient.patch(`/api/super-admin/subscription-templates/${id}`, payload),
   updateSubscription: (id, payload) =>

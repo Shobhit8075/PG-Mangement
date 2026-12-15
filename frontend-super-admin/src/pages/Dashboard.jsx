@@ -195,9 +195,9 @@ const Dashboard = () => {
       </div>
 
       {/* Bottom Row: Pending Approvals + Recent PG Owners */}
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
+      {/* <div className="grid grid-cols-1 gap-6 xl:grid-cols-3"> */}
         {/* Pending Approvals */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-5">
+        {/* <div className="rounded-2xl border border-slate-200 bg-white p-5">
           <div className="mb-4 flex items-center justify-between">
             <div>
               <h2 className="font-bold text-slate-900">Pending Approvals</h2>
@@ -264,7 +264,7 @@ const Dashboard = () => {
               {stats.occupiedBeds}/{stats.totalBeds} ({stats.occupancyRate}%)
             </span>
           </div>
-        </div>
+        </div> */}
 
         {/* Recent Owners Table */}
         <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white xl:col-span-2">
@@ -327,7 +327,7 @@ const Dashboard = () => {
             </table>
           </div>
         </div>
-      </div>
+      
     </div>
   );
 };

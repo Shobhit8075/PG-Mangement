@@ -45,7 +45,9 @@ const ownerPhoneExists = async (normalizedPhone, excludeId) => {
 const asyncHandler = (fn) => (req, res) =>
   Promise.resolve(fn(req, res)).catch((err) => {
     console.error("[SuperAdmin API Error]", err);
-    const status = err.name === "ValidationError" || err.code === 11000 ? 400 : 500;
+    const status =
+      err.status ||
+      (err.name === "ValidationError" || err.code === 11000 ? 400 : 500);
     return res.status(status).json({
       success: false,
       message:
@@ -88,12 +90,22 @@ const createSubscriptionFromTemplate = async (
   amount = template.amount
 ) => {
   const templateId = template.code || String(template._id);
+  const ownerId = owner.code || String(owner._id);
+  const existingSubscription = await Subscription.exists({
+    ownerId,
+    status: { $in: ["Active", "Trial", "Pending"] },
+  });
+  if (existingSubscription) {
+    const error = new Error("This owner already has an active subscription");
+    error.status = 409;
+    throw error;
+  }
   const start = new Date();
   const renewal = new Date(start);
   renewal.setDate(renewal.getDate() + template.durationDays);
   const subscription = await Subscription.create({
     code: `SUB-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-    ownerId: owner.code || String(owner._id),
+    ownerId,
     ownerName: owner.name,
     ownerEmail: owner.email,
     planId: templateId,
@@ -134,6 +146,61 @@ const createSubscriptionFromTemplate = async (
   }
 
   return subscription;
+};
+
+const createSubscriptionPayments = async (
+  owner,
+  amount,
+  paymentMode,
+  partialPaidAmount,
+  method
+) => {
+  if (paymentMode === "Free") return [];
+  const entries =
+    paymentMode === "Partially Paid"
+      ? [
+          { amount: Number(partialPaidAmount), status: "Paid" },
+          {
+            amount: Number(amount) - Number(partialPaidAmount),
+            status: "Pending",
+          },
+        ]
+      : [
+          {
+            amount: Number(amount),
+            status: paymentMode === "Paid" ? "Paid" : "Pending",
+          },
+        ];
+  const settings = await PlatformSettings.findOne({ key: "default" });
+  const gstRate = settings ? Number(settings.gstRate) || 0 : 18;
+  const payments = [];
+  try {
+    for (const [index, entry] of entries.entries()) {
+      const uniqueCode = `${Date.now()}-${index}-${Math.random()
+        .toString(36)
+        .slice(2, 7)}`;
+      const payment = await Payment.create({
+        code: `PAY-${uniqueCode}`,
+        invoiceNo: `INV-${new Date().getFullYear()}-${uniqueCode}`,
+        ownerId: owner.code || String(owner._id),
+        ownerName: owner.name,
+        type: "Subscription",
+        method: method || "Manual",
+        amount: entry.amount,
+        gstAmount: Math.round((entry.amount * gstRate) / 100),
+        status: entry.status,
+      });
+      payments.push(payment);
+    }
+    return payments;
+  } catch (err) {
+    if (payments.length) {
+      await Payment.deleteMany({
+        _id: { $in: payments.map((payment) => payment._id) },
+      });
+    }
+    throw err;
+  }
 };
 
 // --- AUTH ---
@@ -396,6 +463,12 @@ exports.createOwner = asyncHandler(async (req, res) => {
   const subscriptionTemplate = subscriptionTemplateId
     ? await findDoc(SubscriptionTemplate, subscriptionTemplateId)
     : null;
+  if (!subscriptionTemplateId) {
+    return res.status(400).json({
+      success: false,
+      message: "Select a subscription plan before creating an owner",
+    });
+  }
   if (subscriptionTemplateId && !subscriptionTemplate) {
     return res.status(400).json({
       success: false,
@@ -651,7 +724,7 @@ exports.createSubscriptionTemplate = asyncHandler(async (req, res) => {
   }
 
   const resolvedDurationDays =
-    cycle === "Custom Day"
+    cycle === "Custom Day" || cycle === "Free Trial"
       ? Number(durationDays ?? SUBSCRIPTION_DURATIONS[cycle])
       : SUBSCRIPTION_DURATIONS[cycle];
   const resolvedAmount =
@@ -701,6 +774,81 @@ exports.updateSubscriptionTemplate = asyncHandler(async (req, res) => {
     .json({ success: true, data: template.toJSON() });
 });
 
+exports.createSubscription = asyncHandler(async (req, res) => {
+  const body = req.body || {};
+  const owner = await findDoc(Owner, body.ownerId);
+  if (!owner) {
+    return res.status(404).json({ success: false, message: "Owner not found" });
+  }
+  const template = await findDoc(
+    SubscriptionTemplate,
+    body.templateId || body.planId
+  );
+  if (!template || !template.active) {
+    return res.status(400).json({
+      success: false,
+      message: "Select an active subscription plan",
+    });
+  }
+
+  const isFreePlan = template.amount <= 0 || template.cycle === "Free Trial";
+  const paymentMode = isFreePlan ? "Free" : body.paymentMode || "Unpaid";
+  if (!["Paid", "Unpaid", "Partially Paid", "Free"].includes(paymentMode)) {
+    return res.status(400).json({
+      success: false,
+      message: "Select a valid subscription payment mode",
+    });
+  }
+  const amount = paymentMode === "Free" ? 0 : Number(template.amount);
+  const partialPaidAmount = Number(body.partialPaidAmount);
+  if (
+    paymentMode === "Partially Paid" &&
+    (!Number.isFinite(partialPaidAmount) ||
+      partialPaidAmount <= 0 ||
+      partialPaidAmount >= amount)
+  ) {
+    return res.status(400).json({
+      success: false,
+      message: "Partial payment must be greater than zero and less than the plan amount",
+    });
+  }
+
+  const previousOwnerPlan = {
+    planId: owner.planId,
+    planName: owner.planName,
+    monthlySpend: owner.monthlySpend,
+  };
+  const subscription = await createSubscriptionFromTemplate(
+    owner,
+    template,
+    true,
+    paymentMode,
+    amount
+  );
+  let payments = [];
+  try {
+    payments = await createSubscriptionPayments(
+      owner,
+      amount,
+      paymentMode,
+      partialPaidAmount,
+      body.method
+    );
+  } catch (err) {
+    await subscription.deleteOne();
+    Object.assign(owner, previousOwnerPlan);
+    await owner.save();
+    throw err;
+  }
+
+  return res.status(201).json({
+    success: true,
+    data: subscription.toJSON(),
+    owner: owner.toJSON(),
+    payments: payments.map((payment) => payment.toJSON()),
+  });
+});
+
 exports.updateSubscription = asyncHandler(async (req, res) => {
   const sub = await findDoc(Subscription, req.params.id);
   if (!sub) {
@@ -708,9 +856,149 @@ exports.updateSubscription = asyncHandler(async (req, res) => {
       .status(404)
       .json({ success: false, message: "Subscription not found" });
   }
-  Object.assign(sub, req.body);
-  await sub.save();
-  return res.status(200).json({ success: true, data: sub.toJSON() });
+  const body = req.body || {};
+  const {
+    templateId,
+    planId,
+    paymentMode: requestedPaymentMode,
+    partialPaidAmount,
+    method,
+    ...updates
+  } = body;
+  const selectedTemplateId = templateId || planId;
+  const changesPlan = Boolean(selectedTemplateId);
+  if (
+    changesPlan ||
+    ["Active", "Trial"].includes(updates.status)
+  ) {
+    const existingSubscription = await Subscription.exists({
+      ownerId: sub.ownerId,
+      _id: { $ne: sub._id },
+      status: { $in: ["Active", "Trial", "Pending"] },
+    });
+    if (existingSubscription) {
+      return res.status(409).json({
+        success: false,
+        message: "This owner already has another active subscription",
+      });
+    }
+  }
+
+  if (!changesPlan) {
+    Object.assign(sub, updates);
+    await sub.save();
+    return res.status(200).json({ success: true, data: sub.toJSON() });
+  }
+
+  const template = await findDoc(SubscriptionTemplate, selectedTemplateId);
+  if (!template || !template.active) {
+    return res.status(400).json({
+      success: false,
+      message: "Select an active subscription plan",
+    });
+  }
+  const isFreePlan = template.amount <= 0 || template.cycle === "Free Trial";
+  const resolvedPaymentMode = isFreePlan
+    ? "Free"
+    : requestedPaymentMode || "Unpaid";
+  if (!["Paid", "Unpaid", "Partially Paid", "Free"].includes(resolvedPaymentMode)) {
+    return res.status(400).json({
+      success: false,
+      message: "Select a valid subscription payment mode",
+    });
+  }
+  const amount = resolvedPaymentMode === "Free" ? 0 : Number(template.amount);
+  const resolvedPartialPaidAmount = Number(partialPaidAmount);
+  if (
+    resolvedPaymentMode === "Partially Paid" &&
+    (!Number.isFinite(resolvedPartialPaidAmount) ||
+      resolvedPartialPaidAmount <= 0 ||
+      resolvedPartialPaidAmount >= amount)
+  ) {
+    return res.status(400).json({
+      success: false,
+      message: "Partial payment must be greater than zero and less than the plan amount",
+    });
+  }
+
+  const previousSubscription = sub.toObject();
+  const owner = await findDoc(Owner, sub.ownerId);
+  if (!owner) {
+    return res.status(404).json({ success: false, message: "Owner not found" });
+  }
+  const previousOwnerPlan = owner
+    ? {
+        planId: owner.planId,
+        planName: owner.planName,
+        monthlySpend: owner.monthlySpend,
+      }
+    : null;
+  const start = new Date();
+  const renewal = new Date(start);
+  renewal.setDate(renewal.getDate() + template.durationDays);
+  Object.assign(sub, updates);
+  sub.planId = template.code || String(template._id);
+  sub.templateId = sub.planId;
+  sub.planName = template.name;
+  sub.cycle = template.cycle;
+  sub.durationDays = template.durationDays;
+  sub.amount = amount;
+  sub.paymentMode = resolvedPaymentMode;
+  sub.status = template.cycle === "Free Trial" ? "Trial" : "Active";
+  sub.startDate = start.toISOString().slice(0, 10);
+  sub.renewalDate = renewal.toISOString().slice(0, 10);
+  sub.autoRenew =
+    template.cycle === "Free Trial" || resolvedPaymentMode === "Free"
+      ? false
+      : Boolean(sub.autoRenew);
+
+  let payments = [];
+  try {
+    await sub.save();
+    if (owner) {
+      owner.planId = sub.planId;
+      owner.planName = template.name;
+      owner.monthlySpend =
+        resolvedPaymentMode === "Free"
+          ? 0
+          : template.cycle === "Yearly"
+            ? amount / 12
+            : template.cycle === "Weekly"
+              ? (amount * 30) / 7
+              : template.cycle === "Custom Day"
+                ? (amount * 30) / template.durationDays
+                : template.cycle === "Free Trial"
+                  ? 0
+                  : amount;
+      await owner.save();
+      payments = await createSubscriptionPayments(
+        owner,
+        amount,
+        resolvedPaymentMode,
+        resolvedPartialPaidAmount,
+        method
+      );
+    }
+  } catch (err) {
+    if (payments.length) {
+      await Payment.deleteMany({
+        _id: { $in: payments.map((payment) => payment._id) },
+      });
+    }
+    sub.set(previousSubscription);
+    await sub.save();
+    if (owner && previousOwnerPlan) {
+      Object.assign(owner, previousOwnerPlan);
+      await owner.save();
+    }
+    throw err;
+  }
+
+  return res.status(200).json({
+    success: true,
+    data: sub.toJSON(),
+    payments: payments.map((payment) => payment.toJSON()),
+  });
 });
 
 exports.deleteSubscription = asyncHandler(async (req, res) => {
@@ -762,7 +1050,7 @@ exports.createPayment = asyncHandler(async (req, res) => {
   });
 
   const notificationWarning =
-    payment.status === "Pending" || payment.status === "Failed"
+    payment.status === "Failed"
       ? await createAdminNotification({
           title: `Payment ${payment.status.toLowerCase()}`,
           message: `${payment.invoiceNo} for ${payment.ownerName} needs attention.`,

@@ -16,6 +16,9 @@ import {
   CreditCard,
   ReceiptText,
   Printer,
+  CalendarPlus,
+  ArrowRightLeft,
+  Clock3,
 } from "lucide-react";
 import { useAdmin } from "../context/adminStore";
 import StatusBadge from "../components/StatusBadge";
@@ -50,6 +53,8 @@ const Owners = () => {
     settings,
     addOwner,
     updateOwner,
+    createSubscription,
+    updateSubscription,
     setOwnerStatus,
     addToast,
   } = useAdmin();
@@ -60,6 +65,12 @@ const Owners = () => {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
+  const [subscriptionAction, setSubscriptionAction] = useState(null);
+  const [extensionDays, setExtensionDays] = useState("30");
+  const [changeTemplateId, setChangeTemplateId] = useState("");
+  const [subscriptionPaymentMode, setSubscriptionPaymentMode] = useState("Unpaid");
+  const [partialPaidAmount, setPartialPaidAmount] = useState("");
+  const [subscriptionPaymentMethod, setSubscriptionPaymentMethod] = useState("Manual");
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const selectedOwnerId = searchParams.get("ownerId");
@@ -142,9 +153,7 @@ const Owners = () => {
     () =>
       selectedOwnerSubscriptions.find((subscription) =>
         ["Active", "Trial", "Pending"].includes(subscription.status)
-      ) ||
-      selectedOwnerSubscriptions[0] ||
-      null,
+      ) || null,
     [selectedOwnerSubscriptions]
   );
 
@@ -220,6 +229,10 @@ const Owners = () => {
       addToast("Password must be at least 8 characters", "error");
       return;
     }
+    if (!editingId && !form.subscriptionTemplateId) {
+      addToast("Select a subscription plan before creating an owner", "error");
+      return;
+    }
     if (
       !editingId &&
       form.subscriptionTemplateId &&
@@ -260,6 +273,124 @@ const Owners = () => {
     setModalOpen(false);
   };
 
+  const openExtendSubscription = () => {
+    setExtensionDays(String(selectedOwnerCurrentSubscription?.durationDays || 30));
+    setSubscriptionAction("extend");
+  };
+
+  const openChangeSubscription = () => {
+    setChangeTemplateId(
+      selectedOwnerCurrentSubscription?.templateId ||
+        selectedOwnerCurrentSubscription?.planId ||
+        ""
+    );
+    setSubscriptionPaymentMode("Unpaid");
+    setPartialPaidAmount("");
+    setSubscriptionPaymentMethod("Manual");
+    setSubscriptionAction("change");
+  };
+
+  const openAddSubscription = () => {
+    setChangeTemplateId("");
+    setSubscriptionPaymentMode("Unpaid");
+    setPartialPaidAmount("");
+    setSubscriptionPaymentMethod("Manual");
+    setSubscriptionAction("add");
+  };
+
+  const handleSubscriptionAction = async (event) => {
+    event.preventDefault();
+    const subscription = selectedOwnerCurrentSubscription;
+    if (subscriptionAction === "change" && !subscription) {
+      addToast("This owner does not have a subscription to update", "error");
+      return;
+    }
+
+    if (subscriptionAction === "extend") {
+      const days = Number(extensionDays);
+      if (!Number.isInteger(days) || days < 1) {
+        addToast("Enter a valid extension period in days", "error");
+        return;
+      }
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const renewalDate = subscription.renewalDate
+        ? new Date(`${subscription.renewalDate}T00:00:00`)
+        : today;
+      if (Number.isNaN(renewalDate.getTime())) {
+        addToast("The current renewal date is invalid", "error");
+        return;
+      }
+      const extensionStart = renewalDate > today ? renewalDate : today;
+      extensionStart.setDate(extensionStart.getDate() + days);
+      const saved = await updateSubscription(subscription.id, {
+        status: subscription.status === "Trial" ? "Trial" : "Active",
+        renewalDate: extensionStart.toISOString().slice(0, 10),
+      });
+      if (saved) setSubscriptionAction(null);
+      return;
+    }
+
+    const template = activeSubscriptionTemplates.find(
+      (item) => item.id === changeTemplateId
+    );
+    if (!template) {
+      addToast("Select an active subscription plan", "error");
+      return;
+    }
+    const isFreePlan =
+      Number(template.amount) <= 0 || template.cycle === "Free Trial";
+    const paymentMode = isFreePlan ? "Free" : subscriptionPaymentMode;
+    if (
+      !["Paid", "Unpaid", "Partially Paid", "Free"].includes(paymentMode)
+    ) {
+      addToast("Select a valid payment mode", "error");
+      return;
+    }
+    if (
+      paymentMode === "Partially Paid" &&
+      (!Number(partialPaidAmount) ||
+        Number(partialPaidAmount) <= 0 ||
+        Number(partialPaidAmount) >= Number(template.amount))
+    ) {
+      addToast("Enter a partial payment between zero and the plan amount", "error");
+      return;
+    }
+    if (subscriptionAction === "add") {
+      const saved = await createSubscription(selectedOwner.id, {
+        templateId: template.id,
+        paymentMode,
+        partialPaidAmount: Number(partialPaidAmount) || undefined,
+        method: subscriptionPaymentMethod,
+      });
+      if (saved) setSubscriptionAction(null);
+      return;
+    }
+
+    const startDate = new Date();
+    const renewalDate = new Date(startDate);
+    renewalDate.setDate(renewalDate.getDate() + Number(template.durationDays));
+    const saved = await updateSubscription(subscription.id, {
+      templateId: template.id,
+      planId: template.id,
+      planName: template.name,
+      cycle: template.cycle,
+      durationDays: Number(template.durationDays),
+      amount: paymentMode === "Free" ? 0 : Number(template.amount),
+      paymentMode,
+      status: template.cycle === "Free Trial" ? "Trial" : "Active",
+      partialPaidAmount: Number(partialPaidAmount) || undefined,
+      method: subscriptionPaymentMethod,
+      startDate: startDate.toISOString().slice(0, 10),
+      renewalDate: renewalDate.toISOString().slice(0, 10),
+      autoRenew:
+        template.cycle === "Free Trial" || paymentMode === "Free"
+          ? false
+          : subscription.autoRenew,
+    });
+    if (saved) setSubscriptionAction(null);
+  };
+
   const handleExport = () => {
     exportToCSV(
       "stayease-owners.csv",
@@ -285,6 +416,16 @@ const Owners = () => {
     const paidTotal = selectedOwnerPayments
       .filter((payment) => payment.status === "Paid")
       .reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
+    const daysRemaining = selectedOwnerCurrentSubscription?.renewalDate
+      ? Math.max(
+          0,
+          Math.ceil(
+            (new Date(`${selectedOwnerCurrentSubscription.renewalDate}T00:00:00`) -
+              new Date(new Date().toDateString())) /
+              86400000
+          )
+        )
+      : null;
 
     return (
       <div className="mx-auto max-w-6xl space-y-6">
@@ -337,6 +478,15 @@ const Owners = () => {
                 className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
               >
                 Edit Profile
+              </button>
+              <button
+                type="button"
+                disabled={!selectedOwnerCurrentSubscription}
+                onClick={openExtendSubscription}
+                className="inline-flex items-center gap-2 rounded-xl border border-indigo-200 px-4 py-2 text-sm font-semibold text-indigo-700 transition hover:bg-indigo-50 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <CalendarPlus size={16} />
+                Extend
               </button>
               <button
                 type="button"
@@ -432,18 +582,37 @@ const Owners = () => {
 
           <section className="rounded-2xl border border-slate-200 bg-white p-5">
             <div className="flex items-center justify-between gap-3">
-              <h2 className="text-base font-bold text-slate-900">
-                Current Plan
-              </h2>
-              <span className="rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700">
-                {selectedOwnerCurrentSubscription?.planName ||
-                  selectedOwner.planName ||
-                  "No plan"}
-              </span>
+              <div className="min-w-0">
+                <h2 className="text-base font-bold text-slate-900">
+                  Current Plan
+                </h2>
+                <p className="mt-1 truncate text-sm font-semibold text-indigo-700">
+                  {selectedOwnerCurrentSubscription?.planName ||
+                    selectedOwner.planName ||
+                    "No plan"}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={
+                  selectedOwnerCurrentSubscription
+                    ? openChangeSubscription
+                    : openAddSubscription
+                }
+                disabled={!activeSubscriptionTemplates.length}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-2 text-xs font-semibold text-slate-700 transition hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {selectedOwnerCurrentSubscription ? (
+                  <ArrowRightLeft size={14} />
+                ) : (
+                  <CreditCard size={14} />
+                )}
+                {selectedOwnerCurrentSubscription ? "Change plan" : "Add plan"}
+              </button>
             </div>
             {selectedOwnerCurrentSubscription ? (
               <div className="mt-4 space-y-4">
-                <div className="grid grid-cols-2 gap-3 rounded-xl bg-slate-50 p-3 text-center text-xs">
+                <div className="grid grid-cols-2 gap-3 rounded-xl bg-gradient-to-br from-indigo-50 to-slate-50 p-3 text-center text-xs sm:grid-cols-3">
                   <div>
                     <p className="text-slate-400">Plan Price</p>
                     <p className="mt-1 font-bold text-slate-800">
@@ -469,6 +638,19 @@ const Owners = () => {
                     <p className="text-slate-400">Renewal</p>
                     <p className="mt-1 font-bold text-slate-800">
                       {formatDate(selectedOwnerCurrentSubscription.renewalDate)}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-slate-400">Days Remaining</p>
+                    <p className="mt-1 inline-flex items-center justify-center gap-1 font-bold text-slate-800">
+                      <Clock3 size={13} className="text-indigo-500" />
+                      {daysRemaining ?? "—"}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-slate-400">Subscription ID</p>
+                    <p className="mt-1 truncate font-bold text-slate-800" title={selectedOwnerCurrentSubscription.id}>
+                      {selectedOwnerCurrentSubscription.id}
                     </p>
                   </div>
                 </div>
@@ -713,6 +895,178 @@ const Owners = () => {
             </div>
           )}
         </section>
+        <Modal
+          open={Boolean(subscriptionAction)}
+          onClose={() => setSubscriptionAction(null)}
+          title={
+            subscriptionAction === "extend"
+              ? "Extend subscription"
+              : subscriptionAction === "add"
+                ? "Add subscription plan"
+                : "Change subscription plan"
+          }
+          subtitle={
+            subscriptionAction === "extend"
+              ? "Add days to the current plan. Expired plans extend from today."
+              : subscriptionAction === "add"
+                ? "Choose an active template to assign a subscription to this owner."
+              : "The current subscription will be updated; no duplicate record will be created."
+          }
+          maxWidth="max-w-xl"
+        >
+          <form onSubmit={handleSubscriptionAction} className="space-y-5">
+            {subscriptionAction === "extend" ? (
+              <div>
+                <label htmlFor="subscription-extension-days" className="mb-1.5 block text-sm font-semibold text-slate-700">
+                  Extend by (days) *
+                </label>
+                <input
+                  id="subscription-extension-days"
+                  type="number"
+                  min={1}
+                  step={1}
+                  required
+                  value={extensionDays}
+                  onChange={(event) => setExtensionDays(event.target.value)}
+                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+                />
+                <p className="mt-2 text-xs text-slate-500">
+                  Current renewal date: {formatDate(selectedOwnerCurrentSubscription?.renewalDate)}
+                </p>
+              </div>
+            ) : (
+              <div>
+                <label htmlFor="change-subscription-plan" className="mb-1.5 block text-sm font-semibold text-slate-700">
+                  New plan *
+                </label>
+                <select
+                  id="change-subscription-plan"
+                  required
+                  value={changeTemplateId}
+                  onChange={(event) => {
+                    const templateId = event.target.value;
+                    const template = activeSubscriptionTemplates.find(
+                      (item) => item.id === templateId
+                    );
+                    setChangeTemplateId(templateId);
+                    setSubscriptionPaymentMode(
+                      Number(template?.amount) > 0 &&
+                        template?.cycle !== "Free Trial"
+                        ? "Unpaid"
+                        : "Free"
+                    );
+                    setPartialPaidAmount("");
+                  }}
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-indigo-500"
+                >
+                  <option value="" disabled>Select an active plan</option>
+                  {activeSubscriptionTemplates.map((template) => (
+                    <option key={template.id} value={template.id}>
+                      {template.name} · {template.cycle} · {formatINR(template.amount)}
+                    </option>
+                  ))}
+                </select>
+                <p className="mt-2 text-xs text-slate-500">
+                  Plan dates will restart from today using the selected plan duration.
+                </p>
+                {changeTemplateId &&
+                  Number(
+                    activeSubscriptionTemplates.find(
+                      (item) => item.id === changeTemplateId
+                    )?.amount
+                  ) > 0 &&
+                  activeSubscriptionTemplates.find(
+                    (item) => item.id === changeTemplateId
+                  )?.cycle !== "Free Trial" && (
+                    <div className="mt-4 space-y-4">
+                      <div>
+                        <label htmlFor="subscription-payment-mode" className="mb-1.5 block text-sm font-semibold text-slate-700">
+                          Payment mode *
+                        </label>
+                        <select
+                          id="subscription-payment-mode"
+                          value={subscriptionPaymentMode}
+                          onChange={(event) => {
+                            setSubscriptionPaymentMode(event.target.value);
+                            setPartialPaidAmount("");
+                          }}
+                          className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-indigo-500"
+                        >
+                          <option value="Paid">Paid in full</option>
+                          <option value="Unpaid">Unpaid</option>
+                          <option value="Partially Paid">Partially paid</option>
+                        </select>
+                      </div>
+                      {subscriptionPaymentMode === "Partially Paid" && (
+                        <div>
+                          <label htmlFor="subscription-partial-payment" className="mb-1.5 block text-sm font-semibold text-slate-700">
+                            Amount received *
+                          </label>
+                          <input
+                            id="subscription-partial-payment"
+                            type="number"
+                            min="0.01"
+                            step="0.01"
+                            max={Number(
+                              activeSubscriptionTemplates.find(
+                                (item) => item.id === changeTemplateId
+                              )?.amount
+                            ) - 0.01}
+                            required
+                            value={partialPaidAmount}
+                            onChange={(event) =>
+                              setPartialPaidAmount(event.target.value)
+                            }
+                            className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-500"
+                          />
+                        </div>
+                      )}
+                      {subscriptionPaymentMode !== "Unpaid" && (
+                        <div>
+                          <label htmlFor="subscription-payment-method" className="mb-1.5 block text-sm font-semibold text-slate-700">
+                            Payment method *
+                          </label>
+                          <select
+                            id="subscription-payment-method"
+                            value={subscriptionPaymentMethod}
+                            onChange={(event) =>
+                              setSubscriptionPaymentMethod(event.target.value)
+                            }
+                            className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-indigo-500"
+                          >
+                            <option value="Manual">Manual</option>
+                            <option value="Razorpay UPI">Razorpay UPI</option>
+                            <option value="Card">Card</option>
+                            <option value="Cash">Cash</option>
+                            <option value="Bank Transfer">Bank Transfer</option>
+                          </select>
+                        </div>
+                      )}
+                    </div>
+                  )}
+              </div>
+            )}
+            <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
+              <button
+                type="button"
+                onClick={() => setSubscriptionAction(null)}
+                className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700"
+              >
+                {subscriptionAction === "extend"
+                  ? "Extend plan"
+                  : subscriptionAction === "add"
+                    ? "Add plan"
+                    : "Update plan"}
+              </button>
+            </div>
+          </form>
+        </Modal>
         <InvoiceModal
           payment={invoicePayment}
           settings={settings}
@@ -766,7 +1120,6 @@ const Owners = () => {
           >
             <option value="All">All Statuses</option>
             <option value="Active">Active</option>
-            <option value="Pending">Pending</option>
             <option value="Suspended">Suspended</option>
           </ThemedDropdown>
 
@@ -903,7 +1256,7 @@ const Owners = () => {
         subtitle={
           editingId
             ? "Update the owner’s contact and account details."
-            : "Add the owner’s details, then optionally choose a plan and payment status."
+            : "Add the owner’s details and select a subscription plan."
         }
         maxWidth="max-w-5xl"
       >
@@ -997,7 +1350,6 @@ const Owners = () => {
                     buttonClassName="bg-white px-3.5"
                   >
                     <option value="Active">Active</option>
-                    <option value="Pending">Pending</option>
                     <option value="Suspended">Suspended</option>
                   </ThemedDropdown>
                 </div>
@@ -1022,38 +1374,16 @@ const Owners = () => {
             <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
               <div className="mb-4 flex items-start justify-between gap-3">
                 <div>
-                  <h2 className="font-bold text-slate-900">Subscription plan</h2>
+                  <h2 className="font-bold text-slate-900">Subscription plan *</h2>
                   <p className="mt-1 text-xs text-slate-500">
-                    Optional — you can add an owner now and assign a plan later.
+                    Select the initial plan for this owner.
                   </p>
                 </div>
-                <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-semibold text-slate-600">
-                  OPTIONAL
+                <span className="rounded-full bg-indigo-50 px-2.5 py-1 text-[10px] font-semibold text-indigo-700">
+                  REQUIRED
                 </span>
               </div>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setForm({
-                      ...form,
-                      subscriptionTemplateId: "",
-                      paymentMode: "Paid",
-                      partialPaidAmount: "",
-                    })
-                  }
-                  className={`flex items-center justify-between rounded-xl border p-3.5 text-left transition ${
-                    !form.subscriptionTemplateId
-                      ? "border-indigo-500 bg-indigo-50/60 ring-1 ring-indigo-200"
-                      : "border-slate-200 hover:border-indigo-300"
-                  }`}
-                >
-                  <span>
-                    <span className="block text-sm font-semibold text-slate-800">No plan for now</span>
-                    <span className="mt-0.5 block text-xs text-slate-500">Owner can be subscribed later.</span>
-                  </span>
-                  {!form.subscriptionTemplateId && <CheckCircle size={17} className="shrink-0 text-indigo-600" />}
-                </button>
                 {activeSubscriptionTemplates.map((template) => (
                   <label
                     key={template.id}
@@ -1067,6 +1397,7 @@ const Owners = () => {
                       type="radio"
                       name="owner-subscription-template"
                       value={template.id}
+                      required
                       checked={form.subscriptionTemplateId === template.id}
                       onChange={() =>
                         setForm({
@@ -1092,7 +1423,7 @@ const Owners = () => {
               </div>
               {activeSubscriptionTemplates.length === 0 && (
                 <div className="mt-3 rounded-xl border border-dashed border-slate-300 p-3.5 text-xs text-slate-500">
-                  <span>No active plans are available. </span>
+                  <span>An active plan is required to create an owner. </span>
                   <Link to="/subscriptions" className="font-semibold text-indigo-600 hover:text-indigo-700">
                     Create a subscription template
                   </Link>
@@ -1176,8 +1507,6 @@ const Owners = () => {
                 <div className="rounded-xl bg-slate-50 px-3.5 py-2.5 text-xs leading-5 text-slate-600">
                   {form.paymentMode === "Free"
                     ? "The subscription will be complimentary with a ₹0 plan amount and no payment transaction."
-                    : form.paymentMode === "Unpaid"
-                      ? "The full plan amount will be recorded as pending in transaction history."
                       : form.paymentMode === "Partially Paid"
                         ? "The amount paid now and the remaining pending balance will both appear in transaction history."
                         : "The full plan amount will be recorded as paid in transaction history."}
@@ -1207,7 +1536,7 @@ const Owners = () => {
                   Internal Notes{" "}
                   <span className="font-normal text-slate-400">Optional</span>
                 </label>
-                <textarea
+                <input
                   id="owner-notes"
                   rows={2}
                   value={form.notes}
@@ -1229,7 +1558,8 @@ const Owners = () => {
             </button>
             <button
               type="submit"
-              className="rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700"
+              disabled={!editingId && (!form.subscriptionTemplateId || !activeSubscriptionTemplates.length)}
+              className="rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {editingId ? "Save Changes" : "Create Owner"}
             </button>

@@ -56,6 +56,50 @@ const makeSubscriptionFromTemplate = (
   };
 };
 
+const makeSubscriptionPayments = (
+  owner,
+  amount,
+  paymentMode,
+  partialPaidAmount,
+  method,
+  gstRate
+) => {
+  if (paymentMode === "Free") return [];
+  const entries =
+    paymentMode === "Partially Paid"
+      ? [
+          { amount: Number(partialPaidAmount), status: "Paid" },
+          {
+            amount: Number(amount) - Number(partialPaidAmount),
+            status: "Pending",
+          },
+        ]
+      : [
+          {
+            amount: Number(amount),
+            status: paymentMode === "Paid" ? "Paid" : "Pending",
+          },
+        ];
+  return entries.map((entry, index) => {
+    const uniqueCode = `${Date.now()}-${index}-${Math.random()
+      .toString(36)
+      .slice(2, 7)}`;
+    return {
+      id: `PAY-${uniqueCode}`,
+      invoiceNo: `INV-${new Date().getFullYear()}-${uniqueCode}`,
+      ownerId: owner.id,
+      ownerName: owner.name,
+      pgName: "Platform Billing",
+      type: "Subscription",
+      method: method || "Manual",
+      amount: entry.amount,
+      gstAmount: Math.round((entry.amount * Number(gstRate || 0)) / 100),
+      status: entry.status,
+      date: new Date().toISOString().slice(0, 10),
+    };
+  });
+};
+
 const loadStoredState = () => {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -267,6 +311,22 @@ export const AdminProvider = ({ children }) => {
   // Owners CRUD
   const addOwner = useCallback(
     async (data) => {
+      if (
+        owners.some(
+          (owner) => owner.email?.toLowerCase() === data.email?.trim().toLowerCase()
+        )
+      ) {
+        addToast("An owner with this email already exists", "error");
+        return null;
+      }
+      const selectedTemplate = subscriptionTemplates.find(
+        (template) =>
+          template.id === data.subscriptionTemplateId && template.active
+      );
+      if (!selectedTemplate) {
+        addToast("Select an active subscription plan before creating an owner", "error");
+        return null;
+      }
       try {
         if (apiConnected) {
           const res = await superAdminApi.createOwner(data);
@@ -307,10 +367,6 @@ export const AdminProvider = ({ children }) => {
         gstin: data.gstin || "",
         notes: data.notes || "",
       };
-      const selectedTemplate = subscriptionTemplates.find(
-        (template) =>
-          template.id === data.subscriptionTemplateId && template.active
-      );
       if (selectedTemplate) {
         const paymentMode =
           Number(selectedTemplate.amount) > 0
@@ -378,7 +434,7 @@ export const AdminProvider = ({ children }) => {
       );
       return newOwner;
     },
-    [apiConnected, subscriptionTemplates, settings.gstRate, addToast]
+    [apiConnected, owners, subscriptionTemplates, settings.gstRate, addToast]
   );
 
   const updateOwner = useCallback(
@@ -618,8 +674,128 @@ export const AdminProvider = ({ children }) => {
   );
 
   // Subscriptions actions
+  const createSubscription = useCallback(
+    async (ownerId, data) => {
+      const owner = owners.find((item) => item.id === ownerId);
+      const template = subscriptionTemplates.find(
+        (item) => item.id === data.templateId && item.active
+      );
+      if (!owner || !template) {
+        addToast("Select an owner and an active subscription plan", "error");
+        return false;
+      }
+      if (
+        subscriptions.some(
+          (item) =>
+            item.ownerId === ownerId &&
+            ["Active", "Trial", "Pending"].includes(item.status)
+        )
+      ) {
+        addToast("This owner already has another active subscription", "error");
+        return false;
+      }
+
+      try {
+        if (apiConnected) {
+          const res = await superAdminApi.createSubscription({
+            ...data,
+            ownerId,
+          });
+          if (res.data?.data) {
+            setSubscriptions((prev) => [res.data.data, ...prev]);
+            if (Array.isArray(res.data.payments) && res.data.payments.length) {
+              setPayments((prev) => [...res.data.payments, ...prev]);
+            }
+            if (res.data.owner) {
+              setOwners((prev) =>
+                prev.map((item) => (item.id === ownerId ? res.data.owner : item))
+              );
+            }
+            addToast("Subscription added");
+            if (res.data.warning) addToast(res.data.warning, "error");
+            return true;
+          }
+          addToast("Failed to add subscription", "error");
+          return false;
+        }
+      } catch (err) {
+        addToast(
+          err.response?.data?.message || "Failed to add subscription",
+          "error"
+        );
+        return false;
+      }
+
+      const amount =
+        data.paymentMode === "Free" ? 0 : Number(template.amount);
+      const subscription = makeSubscriptionFromTemplate(
+        owner,
+        template,
+        true,
+        data.paymentMode,
+        amount
+      );
+      setSubscriptions((prev) => [subscription, ...prev]);
+      setOwners((prev) =>
+        prev.map((item) =>
+          item.id === ownerId
+            ? {
+                ...item,
+                planId: template.id,
+                planName: template.name,
+                monthlySpend:
+                  data.paymentMode === "Free" ? 0 : getMonthlySpend(template),
+              }
+            : item
+        )
+      );
+      const newPayments = makeSubscriptionPayments(
+        owner,
+        amount,
+        data.paymentMode,
+        data.partialPaidAmount,
+        data.method,
+        settings.gstRate
+      );
+      if (newPayments.length) {
+        setPayments((prev) => [...newPayments, ...prev]);
+      }
+      addToast("Subscription added");
+      return true;
+    },
+    [
+      apiConnected,
+      owners,
+      subscriptionTemplates,
+      subscriptions,
+      settings.gstRate,
+      addToast,
+    ]
+  );
+
   const updateSubscription = useCallback(
     async (id, patch) => {
+      const subscription = subscriptions.find((item) => item.id === id);
+      if (!subscription) {
+        addToast("Subscription not found", "error");
+        return false;
+      }
+      const startsCurrentSubscription =
+        patch.templateId ||
+        patch.planId ||
+        ["Active", "Trial", "Pending"].includes(patch.status);
+      if (
+        startsCurrentSubscription &&
+        subscriptions.some(
+          (item) =>
+            item.id !== id &&
+            item.ownerId === subscription.ownerId &&
+            ["Active", "Trial", "Pending"].includes(item.status)
+        )
+      ) {
+        addToast("This owner already has another active subscription", "error");
+        return false;
+      }
       try {
         if (apiConnected) {
           const res = await superAdminApi.updateSubscription(id, patch);
@@ -627,24 +803,63 @@ export const AdminProvider = ({ children }) => {
             setSubscriptions((prev) =>
               prev.map((s) => (s.id === id ? res.data.data : s))
             );
+            if (Array.isArray(res.data.payments) && res.data.payments.length) {
+              setPayments((prev) => [...res.data.payments, ...prev]);
+            }
             addToast("Subscription updated");
-            return;
+            return true;
           }
+          addToast("Failed to update subscription", "error");
+          return false;
         }
       } catch (err) {
         addToast(
           err.response?.data?.message || "Failed to update subscription",
           "error"
         );
-        return;
+        return false;
       }
 
       setSubscriptions((prev) =>
         prev.map((s) => (s.id === id ? { ...s, ...patch } : s))
       );
+      if (patch.planName) {
+        const template = subscriptionTemplates.find(
+          (item) => item.id === (patch.templateId || patch.planId)
+        );
+        setOwners((prev) =>
+          prev.map((owner) =>
+            owner.id === subscription.ownerId
+              ? {
+                  ...owner,
+                  planId: patch.planId || patch.templateId,
+                  planName: patch.planName,
+                  monthlySpend:
+                    patch.paymentMode === "Free"
+                      ? 0
+                      : template
+                        ? getMonthlySpend(template)
+                        : Number(patch.amount || 0),
+                }
+              : owner
+          )
+        );
+        const newPayments = makeSubscriptionPayments(
+          owners.find((owner) => owner.id === subscription.ownerId),
+          patch.paymentMode === "Free" ? 0 : Number(patch.amount || 0),
+          patch.paymentMode,
+          patch.partialPaidAmount,
+          patch.method,
+          settings.gstRate
+        );
+        if (newPayments.length) {
+          setPayments((prev) => [...newPayments, ...prev]);
+        }
+      }
       addToast("Subscription updated");
+      return true;
     },
-    [apiConnected, addToast]
+    [apiConnected, subscriptions, subscriptionTemplates, owners, settings.gstRate, addToast]
   );
 
   const deleteSubscription = useCallback(
@@ -902,6 +1117,7 @@ export const AdminProvider = ({ children }) => {
     subscriptionTemplates,
     createSubscriptionTemplate,
     toggleSubscriptionTemplateActive,
+    createSubscription,
     updateSubscription,
     deleteSubscription,
     payments,

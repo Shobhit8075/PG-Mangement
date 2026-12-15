@@ -28,6 +28,7 @@ router.patch("/plans/:id", ctrl.updatePlan);
 
 // Subscriptions
 router.get("/subscriptions", ctrl.getSubscriptions);
+router.post("/subscriptions", ctrl.createSubscription);
 router.get("/subscription-templates", ctrl.getSubscriptionTemplates);
 router.post("/subscription-templates", ctrl.createSubscriptionTemplate);
 router.patch("/subscription-templates/:id", ctrl.updateSubscriptionTemplate);

@@ -197,11 +197,17 @@ const Subscriptions = () => {
                   type="number"
                   min={1}
                   required
-                  readOnly={templateForm.cycle !== "Custom Day"}
+                  readOnly={
+                    templateForm.cycle !== "Custom Day" &&
+                    templateForm.cycle !== "Free Trial"
+                  }
                   value={templateForm.durationDays}
                   onChange={(e) => setTemplateForm({ ...templateForm, durationDays: e.target.value })}
                   className={`w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-indigo-500 ${
-                    templateForm.cycle !== "Custom Day" ? "cursor-not-allowed bg-slate-50 text-slate-500" : "bg-white"
+                    templateForm.cycle !== "Custom Day" &&
+                    templateForm.cycle !== "Free Trial"
+                      ? "cursor-not-allowed bg-slate-50 text-slate-500"
+                      : "bg-white"
                   }`}
                 />
               </div>
