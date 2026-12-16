@@ -93,7 +93,7 @@ const Dashboard = () => {
   return (
     <div className="space-y-6">
       {/* KPI Statistics */}
-      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
         <StatCard
           title="Total PG Owners"
           value={stats.totalOwners}
@@ -102,13 +102,13 @@ const Dashboard = () => {
           color="bg-blue-50 text-blue-600"
           onClick={() => navigate("/owners")}
         />
-        <StatCard
+        {/* <StatCard
           title="Total PG Buildings"
           value={stats.totalPgs}
           change={`${stats.approvedPgs} approved · ${stats.occupancyRate}% bed occupancy`}
           icon={Building2}
           color="bg-purple-50 text-purple-600"
-        />
+        /> */}
         <StatCard
           title="Collected Revenue"
           value={formatINR(stats.monthlyRevenue)}
