@@ -742,13 +742,42 @@ exports.createSubscriptionTemplate = asyncHandler(async (req, res) => {
     });
   }
 
-  const template = await SubscriptionTemplate.create({
-    code: `STP-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-    name: normalizedName,
-    cycle,
-    durationDays: resolvedDurationDays,
+  const matchingTemplates = await SubscriptionTemplate.find({
     amount: resolvedAmount,
-  });
+  })
+    .select("name")
+    .lean();
+  const normalizedNameKey = normalizedName.toLowerCase();
+  if (
+    matchingTemplates.some(
+      (template) => template.name.trim().toLowerCase() === normalizedNameKey
+    )
+  ) {
+    return res.status(409).json({
+      success: false,
+      message: "A subscription template with this name and amount already exists",
+    });
+  }
+
+  let template;
+  try {
+    template = await SubscriptionTemplate.create({
+      code: `STP-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      name: normalizedName,
+      nameKey: normalizedNameKey,
+      cycle,
+      durationDays: resolvedDurationDays,
+      amount: resolvedAmount,
+    });
+  } catch (error) {
+    if (error.code === 11000 && error.keyPattern?.nameKey) {
+      return res.status(409).json({
+        success: false,
+        message: "A subscription template with this name and amount already exists",
+      });
+    }
+    throw error;
+  }
   return res
     .status(201)
     .json({ success: true, data: template.toJSON() });

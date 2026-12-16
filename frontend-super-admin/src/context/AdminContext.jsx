@@ -601,6 +601,22 @@ export const AdminProvider = ({ children }) => {
 
   const createSubscriptionTemplate = useCallback(
     async (data) => {
+      const normalizedName = data.name.trim().toLowerCase();
+      const amount = data.cycle === "Free Trial" ? 0 : Number(data.amount);
+      if (
+        subscriptionTemplates.some(
+          (template) =>
+            template.name.trim().toLowerCase() === normalizedName &&
+            Number(template.amount) === amount
+        )
+      ) {
+        addToast(
+          "A subscription template with this name and amount already exists",
+          "error"
+        );
+        return null;
+      }
+
       try {
         if (apiConnected) {
           const res = await superAdminApi.createSubscriptionTemplate(data);
@@ -623,7 +639,7 @@ export const AdminProvider = ({ children }) => {
       const template = {
         id: `STP-${Date.now()}`,
         ...data,
-        amount: data.cycle === "Free Trial" ? 0 : Number(data.amount),
+        amount,
         durationDays: Number(data.durationDays),
         active: true,
         createdAt: new Date().toISOString(),
@@ -632,7 +648,7 @@ export const AdminProvider = ({ children }) => {
       addToast(`Subscription template "${template.name}" created`);
       return template;
     },
-    [apiConnected, addToast]
+    [apiConnected, subscriptionTemplates, addToast]
   );
 
   const toggleSubscriptionTemplateActive = useCallback(

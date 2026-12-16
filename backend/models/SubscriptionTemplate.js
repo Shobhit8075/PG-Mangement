@@ -4,6 +4,7 @@ const subscriptionTemplateSchema = new mongoose.Schema(
   {
     code: { type: String, unique: true },
     name: { type: String, required: true, trim: true },
+    nameKey: { type: String, select: false },
     cycle: {
       type: String,
       enum: ["Yearly", "Monthly", "Weekly", "Free Trial", "Custom Day"],
@@ -14,6 +15,15 @@ const subscriptionTemplateSchema = new mongoose.Schema(
     active: { type: Boolean, default: true },
   },
   { timestamps: true }
+);
+
+subscriptionTemplateSchema.index(
+  { nameKey: 1, amount: 1 },
+  {
+    name: "subscription_template_name_amount_unique",
+    unique: true,
+    partialFilterExpression: { nameKey: { $type: "string" } },
+  }
 );
 
 subscriptionTemplateSchema.set("toJSON", {
