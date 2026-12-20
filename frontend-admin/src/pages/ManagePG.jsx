@@ -135,7 +135,7 @@ const AddPGModal = ({ open, onClose, onCreated }) => {
               size="lg"
               buttonClassName="px-3.5"
             >
-              <option value="Co-living">{t('Co-living')}</option>
+              <option value="Co-living">{t('Boys & Girls Both')}</option>
               <option value="Boys">{t('Boys')}</option>
               <option value="Girls">{t('Girls')}</option>
             </ThemedDropdown>

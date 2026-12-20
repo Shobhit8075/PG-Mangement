@@ -1,7 +1,8 @@
-import { useState } from 'react';
-import { AlertTriangle, BedDouble, DoorOpen, Loader2, Utensils, Wallet, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { AlertTriangle, BedDouble, CalendarDays, DoorOpen, Loader2, Mail, Phone, Utensils, Wallet, X } from 'lucide-react';
 import { SharedRoomFields } from './RoomFields';
 import { useLanguage } from '../context/languageStore';
+import api from '../api/client';
 
 const formatRoomLabel = (roomNumber) =>
   /room/i.test(String(roomNumber || '')) ? roomNumber : `Room ${roomNumber}`;
@@ -10,6 +11,44 @@ const formatCurrency = (val) => `₹${Number(val || 0).toLocaleString('en-IN')}`
 
 export const ViewRoomModal = ({ room, onClose }) => {
   const { t } = useLanguage();
+  const [occupantsResponse, setOccupantsResponse] = useState(null);
+  const roomId = room?.id;
+  const occupantsState =
+    occupantsResponse?.roomId === roomId ? occupantsResponse : null;
+  const occupants = occupantsState?.occupants || [];
+  const loadingOccupants = Boolean(roomId && !occupantsState);
+  const occupantError = occupantsState?.error || '';
+
+  useEffect(() => {
+    if (!roomId) return undefined;
+
+    let active = true;
+    api
+      .get('/owner/tenants', { params: { roomId, status: 'Active' } })
+      .then((res) => {
+        if (active) {
+          setOccupantsResponse({
+            roomId,
+            occupants: res.data?.data?.tenants || [],
+            error: '',
+          });
+        }
+      })
+      .catch((err) => {
+        if (active) {
+          setOccupantsResponse({
+            roomId,
+            occupants: [],
+            error: err.response?.data?.message || 'Unable to load room occupants.',
+          });
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [roomId]);
+
   if (!room) return null;
 
   return (
@@ -19,7 +58,7 @@ export const ViewRoomModal = ({ room, onClose }) => {
         role="dialog"
         aria-modal="true"
         aria-labelledby="view-room-title"
-        className="relative z-10 w-full rounded-t-3xl border-t border-slate-200 bg-white p-5 shadow-2xl"
+        className="relative z-10 max-h-[85vh] w-full overflow-y-auto rounded-t-3xl border-t border-slate-200 bg-white p-5 shadow-2xl"
       >
         <div className="flex items-center justify-between border-b border-slate-100 pb-3.5">
           <div>
@@ -89,6 +128,72 @@ export const ViewRoomModal = ({ room, onClose }) => {
             <p className="mt-1 text-xs text-slate-400">{t('No facilities selected.')}</p>
           )}
         </div>
+
+        <section className="mt-5" aria-busy={loadingOccupants}>
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-sm font-bold text-slate-900">
+              {t('Current Occupants')}
+            </h3>
+            {!loadingOccupants && !occupantError && (
+              <span className="rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700">
+                {occupants.length} {t('People')}
+              </span>
+            )}
+          </div>
+
+          {loadingOccupants ? (
+            <div className="mt-3 flex items-center justify-center rounded-xl bg-slate-50 py-5 text-xs text-slate-500">
+              <Loader2 className="mr-2 h-4 w-4 animate-spin text-indigo-600" />
+              {t('Loading occupants...')}
+            </div>
+          ) : occupantError ? (
+            <p role="alert" className="mt-3 rounded-xl bg-rose-50 px-3 py-2.5 text-xs text-rose-700">
+              {t(occupantError)}
+            </p>
+          ) : occupants.length === 0 ? (
+            <p className="mt-3 rounded-xl bg-slate-50 px-3 py-3 text-xs text-slate-500">
+              {t('No active occupants in this room.')}
+            </p>
+          ) : (
+            <div className="mt-3 space-y-2">
+              {occupants.map((occupant) => (
+                <article key={occupant.id} className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-bold text-slate-900">
+                        {occupant.name}
+                      </p>
+                      <p className="mt-1 flex items-center gap-1.5 text-xs text-slate-600">
+                        <Phone className="h-3 w-3 shrink-0" />
+                        {occupant.phone}
+                      </p>
+                      {occupant.email && (
+                        <p className="mt-1 flex items-center gap-1.5 break-all text-xs text-slate-600">
+                          <Mail className="h-3 w-3 shrink-0" />
+                          {occupant.email}
+                        </p>
+                      )}
+                    </div>
+                    <p className="shrink-0 text-xs font-semibold text-indigo-700">
+                      {formatCurrency(occupant.monthlyRent)}
+                    </p>
+                  </div>
+                  <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 border-t border-slate-200 pt-2 text-[11px] text-slate-500">
+                    {occupant.fatherName && (
+                      <span>{t("Father's Name")}: {occupant.fatherName}</span>
+                    )}
+                    {occupant.joinDate && (
+                      <span className="inline-flex items-center gap-1">
+                        <CalendarDays className="h-3 w-3" />
+                        {t('Joined on')} {occupant.joinDate}
+                      </span>
+                    )}
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
 
         <button
           type="button"

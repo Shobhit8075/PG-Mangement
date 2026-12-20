@@ -1,4 +1,4 @@
-import { BedDouble, Edit3, Eye, Trash2 } from 'lucide-react';
+import { BedDouble, Edit3, Eye } from 'lucide-react';
 import { useLanguage } from '../context/languageStore';
 
 const formatRoomLabel = (roomNumber) =>
@@ -6,7 +6,7 @@ const formatRoomLabel = (roomNumber) =>
 
 const formatCurrency = (val) => `₹${Number(val || 0).toLocaleString('en-IN')}`;
 
-const RoomCard = ({ room, pgLabel, onView, onEdit, onDelete }) => {
+const RoomCard = ({ room, pgLabel, onView, onEdit }) => {
   const { t } = useLanguage();
   const occupied = Number(room.occupiedBeds || 0);
   const capacity = Number(room.bedCapacity || 0);
@@ -14,7 +14,12 @@ const RoomCard = ({ room, pgLabel, onView, onEdit, onDelete }) => {
 
   return (
     <article className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-4 transition hover:border-indigo-300 hover:shadow-sm">
-      <div>
+      <button
+        type="button"
+        onClick={() => onView(room)}
+        aria-label={`${t('Room Details')}: ${formatRoomLabel(room.roomNumber)}`}
+        className="w-full text-left"
+      >
         <div className="flex items-start justify-between gap-2">
           <div>
             <h3 className="text-base font-bold text-slate-900">
@@ -64,18 +69,9 @@ const RoomCard = ({ room, pgLabel, onView, onEdit, onDelete }) => {
             <p className="text-[11px] text-slate-400">{t('No facilities selected')}</p>
           )}
         </div>
-      </div>
+      </button>
 
-      <div className="mt-4 grid grid-cols-3 gap-2 border-t border-slate-100 pt-3">
-        <button
-          type="button"
-          onClick={() => onView(room)}
-          className="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:text-indigo-600"
-        >
-          <Eye className="h-3.5 w-3.5" />
-          {t('View')}
-        </button>
-
+      <div className="mt-4 grid grid-cols-2 gap-2 border-t border-slate-100 pt-3">
         <button
           type="button"
           onClick={() => onEdit(room)}
@@ -87,11 +83,11 @@ const RoomCard = ({ room, pgLabel, onView, onEdit, onDelete }) => {
 
         <button
           type="button"
-          onClick={() => onDelete(room)}
-          className="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-rose-200 bg-rose-50 text-xs font-semibold text-rose-600 transition hover:bg-rose-600 hover:text-white"
+          onClick={() => onView(room)}
+          className="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:text-indigo-600"
         >
-          <Trash2 className="h-3.5 w-3.5" />
-          {t('Delete')}
+          <Eye className="h-3.5 w-3.5" />
+          {t('View')}
         </button>
       </div>
     </article>

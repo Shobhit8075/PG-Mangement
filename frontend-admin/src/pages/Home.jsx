@@ -7,7 +7,6 @@ import {
   FileText,
   IndianRupee,
   Loader2,
-  Sparkles,
 } from 'lucide-react';
 import api from '../api/client';
 import { useAuth } from '../context/useAuth';
@@ -92,28 +91,9 @@ const Home = () => {
 
   return (
     <div className="space-y-4 p-4">
-      {/* Indigo Welcome Card */}
-      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-indigo-600 to-indigo-700 p-5 text-white shadow-sm">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-semibold tracking-wider text-indigo-100 uppercase">
-              <Sparkles className="h-3 w-3" />
-              {t("Today's Snapshot")}
-            </span>
-            <h1 className="mt-2 text-xl font-bold tracking-tight">
-              {t('Welcome')}, {admin?.name?.split(' ')[0] || t('Owner')}!
-            </h1>
-            <p className="mt-1 text-xs text-indigo-100/90">
-              {t("Here's what needs your attention across your PGs today.")}
-            </p>
-          </div>
-          {admin?.subscription?.planName && (
-            <span className="shrink-0 rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-semibold text-white">
-              {admin.subscription.planName}
-            </span>
-          )}
-        </div>
-      </section>
+      <h1 className="text-sm font-semibold text-slate-700">
+        {t('Welcome')}, {admin?.name?.split(' ')[0] || t('Owner')}!
+      </h1>
 
       {error && (
         <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700">

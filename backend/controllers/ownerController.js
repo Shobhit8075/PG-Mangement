@@ -1190,9 +1190,10 @@ exports.rejectApplication = asyncHandler(async (req, res) => {
 });
 
 exports.getTenants = asyncHandler(async (req, res) => {
-  const { pgId, status = "Active" } = req.query || {};
+  const { pgId, roomId, status = "Active" } = req.query || {};
   const filter = { ownerId: req.owner.id };
   if (pgId && pgId !== "All") filter.pgId = pgId;
+  if (roomId) filter.roomId = String(roomId).trim();
   if (status && status !== "All") filter.status = status;
 
   const list = await Tenant.find(filter).sort({ createdAt: -1 });

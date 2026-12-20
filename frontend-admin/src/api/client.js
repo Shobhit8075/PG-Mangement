@@ -1,8 +1,12 @@
 import axios from 'axios';
 
 const TOKEN_KEY = 'pg_admin_token';
-const BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000/api').replace(/\/+$/, '');
-const API_ORIGIN = BASE_URL.replace(/\/api$/i, '');
+const API_ORIGIN = (
+  import.meta.env.VITE_API_BASE_URL ||
+  import.meta.env.VITE_API_URL ||
+  'http://localhost:3000'
+).replace(/\/api\/?$/i, '').replace(/\/+$/, '');
+const BASE_URL = `${API_ORIGIN}/api`;
 
 const api = axios.create({
   baseURL: BASE_URL,
