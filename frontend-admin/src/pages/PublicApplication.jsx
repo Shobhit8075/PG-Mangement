@@ -15,6 +15,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import api from '../api/client';
+import Skeleton from '../components/Skeleton';
 import { useAuth } from '../context/useAuth';
 import { useLanguage } from '../context/languageStore';
 
@@ -274,9 +275,19 @@ const PublicApplication = () => {
     return (
       <div className="min-h-screen bg-slate-100">
         <PublicApplicationHeader onBack={handleBack} onNotifications={handleOpenNotifications} t={t} />
-        <div className="flex min-h-[calc(100vh-4rem)] items-center justify-center p-4 text-sm text-slate-500">
-          <Loader2 className="mr-2 h-4 w-4 animate-spin text-indigo-600" />
-          {t('Loading application form...')}
+        <div className="mx-auto w-full max-w-[440px] space-y-4 p-4" aria-busy="true">
+          <section className="rounded-2xl border border-slate-200 bg-white p-5">
+            <Skeleton className="h-6 w-2/3" />
+            <Skeleton className="mt-3 h-3 w-full" />
+            <Skeleton className="mt-2 h-3 w-4/5" />
+          </section>
+          <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5">
+            <Skeleton className="h-10 w-full rounded-xl" />
+            <Skeleton className="h-10 w-full rounded-xl" />
+            <Skeleton className="h-10 w-full rounded-xl" />
+            <Skeleton className="h-24 w-full rounded-xl" />
+            <Skeleton className="h-12 w-full rounded-xl" />
+          </section>
         </div>
       </div>
     );

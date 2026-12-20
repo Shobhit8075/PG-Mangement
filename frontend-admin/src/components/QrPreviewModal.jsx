@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Check, Copy, Download, Loader2, X } from 'lucide-react';
+import { Check, Copy, Download, X } from 'lucide-react';
 import { downloadQrDataUrl, generatePGQrCardDataUrl } from '../utils/qrCard';
+import Skeleton from './Skeleton';
 import { useLanguage } from '../context/languageStore';
 
 const QrPreviewModal = ({ pg, onClose, onDownloaded }) => {
@@ -50,17 +51,12 @@ const QrPreviewModal = ({ pg, onClose, onDownloaded }) => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 mx-auto flex max-w-[440px] items-center justify-center p-4">
-      <div
-        onClick={onClose}
-        className="fixed inset-0 bg-slate-900/50 backdrop-blur-[1px]"
-      />
-
+    <div className="fixed inset-0 z-50 mx-auto flex h-[100dvh] max-w-[440px] flex-col bg-slate-50">
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="qr-modal-title"
-        className="relative z-10 flex max-h-[90vh] w-full flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl"
+        className="relative z-10 flex min-h-0 flex-1 flex-col overflow-hidden bg-white shadow-2xl"
       >
         <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-3.5">
           <div className="min-w-0">
@@ -92,11 +88,10 @@ const QrPreviewModal = ({ pg, onClose, onDownloaded }) => {
           </div>
         </div>
 
-        <div className="overflow-y-auto bg-slate-50 p-4">
+        <div className="min-h-0 flex-1 overflow-y-auto bg-slate-50 p-4">
           {loading ? (
-            <div className="flex h-80 items-center justify-center rounded-2xl border border-slate-200 bg-white text-sm text-slate-500">
-              <Loader2 className="mr-2 h-4 w-4 animate-spin text-indigo-600" />
-              {t('Preparing QR card...')}
+            <div className="flex h-80 items-center justify-center rounded-2xl border border-slate-200 bg-white" aria-busy="true">
+              <Skeleton className="h-64 w-64 rounded-2xl" />
             </div>
           ) : qrState.error ? (
             <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-center text-xs text-rose-700">

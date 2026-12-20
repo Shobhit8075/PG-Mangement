@@ -17,6 +17,29 @@ const PAGE_DESCRIPTIONS = {
   "/more": "Quick access to billing, administration, and platform controls.",
 };
 
+const PageTransitionSkeleton = () => (
+  <div role="status" aria-live="polite" className="animate-pulse space-y-6">
+    <span className="sr-only">Loading page...</span>
+    <div className="space-y-2">
+      <div className="h-7 w-48 rounded-lg bg-slate-200" />
+      <div className="h-4 w-80 max-w-full rounded-lg bg-slate-100" />
+    </div>
+    <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+      {Array.from({ length: 4 }, (_, index) => (
+        <div
+          key={index}
+          className="h-24 rounded-2xl border border-slate-200 bg-white"
+        />
+      ))}
+    </div>
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(280px,0.8fr)]">
+      <div className="h-72 rounded-2xl border border-slate-200 bg-white" />
+      <div className="h-72 rounded-2xl border border-slate-200 bg-white" />
+    </div>
+    <div className="h-56 rounded-2xl border border-slate-200 bg-white" />
+  </div>
+);
+
 const AdminLayout = () => {
   const location = useLocation();
   const { settings } = useAdmin();
@@ -63,85 +86,24 @@ const AdminLayout = () => {
           aria-busy={isPageTransitioning}
           className="mx-auto max-w-7xl p-4 sm:p-6"
         >
-          <div className="mb-6">
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-              {pageName}
-            </h1>
-            <p className="mt-1 text-sm text-slate-500">{pageDescription}</p>
-          </div>
+          {isPageTransitioning ? (
+            <PageTransitionSkeleton />
+          ) : (
+            <>
+              <div className="mb-6">
+                <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+                  {pageName}
+                </h1>
+                <p className="mt-1 text-sm text-slate-500">{pageDescription}</p>
+              </div>
 
-          <Outlet />
+              <Outlet />
+            </>
+          )}
         </main>
       </div>
 
       <BottomNavbar />
-
-      {isPageTransitioning && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="fixed inset-0 z-[100] overflow-hidden bg-slate-50"
-        >
-          <span className="sr-only">Loading page...</span>
-          <div className="flex h-full animate-pulse">
-            <aside
-              aria-hidden="true"
-              className="hidden w-64 shrink-0 flex-col gap-8 border-r border-slate-200 bg-white p-5 lg:flex"
-            >
-              <div className="h-9 w-36 rounded-lg bg-slate-200" />
-              <div className="space-y-3">
-                {Array.from({ length: 8 }, (_, index) => (
-                  <div
-                    key={index}
-                    className={`h-10 rounded-xl ${
-                      index === 0 ? "bg-indigo-100" : "bg-slate-100"
-                    }`}
-                  />
-                ))}
-              </div>
-            </aside>
-            <div className="flex min-w-0 flex-1 flex-col">
-              <header
-                aria-hidden="true"
-                className="flex h-16 shrink-0 items-center justify-between border-b border-slate-200 bg-white px-5 sm:px-8"
-              >
-                <div className="h-9 w-48 rounded-lg bg-slate-100" />
-                <div className="flex items-center gap-3">
-                  <div className="h-9 w-9 rounded-full bg-slate-100" />
-                  <div className="hidden h-8 w-28 rounded-lg bg-slate-100 sm:block" />
-                </div>
-              </header>
-              <main
-                aria-hidden="true"
-                className="mx-auto w-full max-w-7xl flex-1 space-y-6 overflow-hidden p-4 sm:p-6"
-              >
-                <div className="space-y-2">
-                  <div className="h-7 w-48 rounded-lg bg-slate-200" />
-                  <div className="h-4 w-80 max-w-full rounded-lg bg-slate-100" />
-                </div>
-                <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-                  {Array.from({ length: 4 }, (_, index) => (
-                    <div key={index} className="h-24 rounded-2xl bg-white" />
-                  ))}
-                </div>
-                <div className="grid gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(280px,0.8fr)]">
-                  <div className="h-72 rounded-2xl bg-white" />
-                  <div className="h-72 rounded-2xl bg-white" />
-                </div>
-                <div className="h-56 rounded-2xl bg-white" />
-              </main>
-              <footer
-                aria-hidden="true"
-                className="flex h-16 shrink-0 items-center justify-around border-t border-slate-200 bg-white lg:hidden"
-              >
-                {Array.from({ length: 4 }, (_, index) => (
-                  <div key={index} className="h-8 w-12 rounded-lg bg-slate-100" />
-                ))}
-              </footer>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 };

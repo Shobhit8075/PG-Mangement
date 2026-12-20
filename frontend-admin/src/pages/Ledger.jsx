@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   CalendarPlus,
   CheckCircle2,
-  Loader2,
   Plus,
   ReceiptIndianRupee,
   Search,
@@ -12,6 +11,7 @@ import {
 import api from '../api/client';
 import { useLanguage } from '../context/languageStore';
 import ThemedDropdown from '../components/ThemedDropdown';
+import Skeleton from '../components/Skeleton';
 
 const formatCurrency = (val) => `₹${Number(val || 0).toLocaleString('en-IN')}`;
 
@@ -328,9 +328,22 @@ const Ledger = () => {
       )}
 
       {loading ? (
-        <div className="flex items-center justify-center rounded-2xl border border-slate-200 bg-white py-12 text-sm text-slate-500">
-          <Loader2 className="mr-2 h-4 w-4 animate-spin text-indigo-600" />
-          {t('Loading ledger...')}
+        <div className="space-y-3" aria-busy="true">
+          {Array.from({ length: 4 }, (_, index) => (
+            <div key={index} className="rounded-2xl border border-slate-200 bg-white p-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex-1 space-y-2">
+                  <Skeleton className="h-4 w-2/3" />
+                  <Skeleton className="h-3 w-1/3" />
+                </div>
+                <Skeleton className="h-5 w-20" />
+              </div>
+              <div className="mt-4 flex justify-between">
+                <Skeleton className="h-3 w-24" />
+                <Skeleton className="h-3 w-16" />
+              </div>
+            </div>
+          ))}
         </div>
       ) : entries.length === 0 ? (
         <div className="rounded-2xl border border-slate-200 bg-white px-6 py-10 text-center">
@@ -410,9 +423,8 @@ const Ledger = () => {
 
       {/* Collect Payment Sheet */}
       {collectTarget && (
-        <div className="fixed inset-0 z-50 mx-auto flex max-w-[440px] items-end justify-center">
-          <div onClick={() => !busy && setCollectTarget(null)} className="fixed inset-0 bg-slate-900/45" />
-          <div className="relative z-10 w-full rounded-t-3xl border-t border-slate-200 bg-white p-5 shadow-2xl">
+        <div className="fixed inset-0 z-50 mx-auto flex h-[100dvh] max-w-[440px] flex-col bg-slate-50">
+          <div className="relative z-10 min-h-0 flex-1 overflow-y-auto bg-white p-5 shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
                 <h2 className="text-base font-bold text-slate-900">{t('Collect Payment')}</h2>
@@ -475,9 +487,8 @@ const Ledger = () => {
 
       {/* Record New Ledger Entry Sheet */}
       {addOpen && (
-        <div className="fixed inset-0 z-50 mx-auto flex max-w-[440px] items-end justify-center">
-          <div onClick={() => !busy && setAddOpen(false)} className="fixed inset-0 bg-slate-900/45" />
-          <div className="relative z-10 max-h-[90vh] w-full overflow-y-auto rounded-t-3xl border-t border-slate-200 bg-white p-5 shadow-2xl">
+        <div className="fixed inset-0 z-50 mx-auto flex h-[100dvh] max-w-[440px] flex-col bg-slate-50">
+          <div className="relative z-10 min-h-0 flex-1 overflow-y-auto bg-white p-5 shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <h2 className="text-base font-bold text-slate-900">{t('Record Rent / Fee Entry')}</h2>
               <button

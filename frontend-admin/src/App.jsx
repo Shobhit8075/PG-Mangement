@@ -12,17 +12,43 @@ import Applications from './pages/Applications';
 import Ledger from './pages/Ledger';
 import PublicApplication from './pages/PublicApplication';
 import Profile from './pages/Profile';
+import EditProfile from './pages/EditProfile';
 import Notifications from './pages/Notifications';
-import { useLanguage } from './context/languageStore';
+import Skeleton from './components/Skeleton';
 
 const AuthGate = ({ requireAuth }) => {
   const { admin, loading } = useAuth();
-  const { t } = useLanguage();
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-100 text-sm font-medium text-slate-500">
-        {t('Loading StayEase Owner...')}
+      <div
+        role="status"
+        aria-label="Loading account"
+        aria-busy="true"
+        className="min-h-screen bg-slate-100"
+      >
+        <div className="mx-auto min-h-screen w-full max-w-[440px] bg-slate-50 p-4 shadow-xl sm:border-x sm:border-slate-200">
+          <div className="flex h-12 items-center gap-3">
+            <Skeleton className="h-8 w-8 rounded-xl" />
+            <div className="space-y-2">
+              <Skeleton className="h-3 w-24" />
+              <Skeleton className="h-2 w-16" />
+            </div>
+          </div>
+          <div className="mt-8 space-y-4">
+            <Skeleton className="h-4 w-36" />
+            <div className="grid grid-cols-2 gap-3">
+              {Array.from({ length: 4 }, (_, index) => (
+                <div key={index} className="rounded-2xl border border-slate-200 bg-white p-4">
+                  <Skeleton className="h-8 w-8 rounded-xl" />
+                  <Skeleton className="mt-4 h-5 w-20" />
+                  <Skeleton className="mt-2 h-3 w-24" />
+                </div>
+              ))}
+            </div>
+            <Skeleton className="h-48 rounded-2xl" />
+          </div>
+        </div>
       </div>
     );
   }
@@ -56,6 +82,7 @@ const App = () => (
             <Route path="/applications" element={<Applications />} />
             <Route path="/ledger" element={<Ledger />} />
             <Route path="/profile" element={<Profile />} />
+            <Route path="/profile/edit" element={<EditProfile />} />
             <Route path="/notifications" element={<Notifications />} />
           </Route>
         </Route>

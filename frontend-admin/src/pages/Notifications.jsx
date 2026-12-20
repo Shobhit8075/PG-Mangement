@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Bell, ChevronRight } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import api from '../api/client';
+import Skeleton from '../components/Skeleton';
 import { useLanguage } from '../context/languageStore';
 
 const Notifications = () => {
@@ -46,7 +47,18 @@ const Notifications = () => {
 
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
         {loading ? (
-          <p className="p-5 text-center text-xs text-slate-500">{t('Loading...')}</p>
+          <div className="divide-y divide-slate-100 p-4" aria-busy="true">
+            {Array.from({ length: 4 }, (_, index) => (
+              <div key={index} className="flex gap-3 py-3 first:pt-0 last:pb-0">
+                <Skeleton className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full" />
+                <div className="flex-1 space-y-2">
+                  <Skeleton className="h-4 w-2/3" />
+                  <Skeleton className="h-3 w-full" />
+                  <Skeleton className="h-3 w-4/5" />
+                </div>
+              </div>
+            ))}
+          </div>
         ) : notifications.length === 0 ? (
           <p className="p-8 text-center text-sm text-slate-500">{t('No notifications yet.')}</p>
         ) : (

@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { Loader2, Plus } from 'lucide-react';
 import api from '../api/client';
 import { SharedRoomFields } from '../components/RoomFields';
+import Skeleton from '../components/Skeleton';
 import { useLanguage } from '../context/languageStore';
 
 const DEFAULT_ROOM_TYPES = ['Single Sharing', 'Double Sharing', 'Triple Sharing'];
@@ -221,9 +222,21 @@ const PGRooms = () => {
   return (
     <div className="space-y-4 p-4 pb-8">
       {loading ? (
-        <div className="flex items-center justify-center rounded-2xl border border-slate-200 bg-white py-16 text-sm text-slate-500">
-          <Loader2 className="mr-2 h-4 w-4 animate-spin text-indigo-600" />
-          {t('Loading room setup...')}
+        <div className="space-y-4" aria-busy="true">
+          <section className="rounded-2xl border border-slate-200 bg-white p-4">
+            <Skeleton className="h-10 w-full rounded-xl" />
+          </section>
+          <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4">
+            <Skeleton className="h-4 w-1/2" />
+            <div className="grid grid-cols-2 gap-3">
+              <Skeleton className="h-10 rounded-xl" />
+              <Skeleton className="h-10 rounded-xl" />
+            </div>
+            <Skeleton className="h-10 w-full rounded-xl" />
+            <Skeleton className="h-10 w-full rounded-xl" />
+            <Skeleton className="h-24 w-full rounded-xl" />
+            <Skeleton className="h-11 w-full rounded-xl" />
+          </section>
         </div>
       ) : loadError ? (
         <div className="rounded-2xl border border-rose-200 bg-rose-50 px-5 py-4 text-sm text-rose-700">

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AlertTriangle, BedDouble, CalendarDays, DoorOpen, Loader2, Mail, Phone, Utensils, Wallet, X } from 'lucide-react';
 import { SharedRoomFields } from './RoomFields';
+import Skeleton from './Skeleton';
 import { useLanguage } from '../context/languageStore';
 import api from '../api/client';
 
@@ -52,13 +53,12 @@ export const ViewRoomModal = ({ room, onClose }) => {
   if (!room) return null;
 
   return (
-    <div className="fixed inset-0 z-50 mx-auto flex max-w-[440px] items-end justify-center">
-      <div onClick={onClose} className="fixed inset-0 bg-slate-900/45 backdrop-blur-[1px]" />
+    <div className="fixed inset-0 z-50 mx-auto flex h-[100dvh] max-w-[440px] flex-col bg-slate-50">
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="view-room-title"
-        className="relative z-10 max-h-[85vh] w-full overflow-y-auto rounded-t-3xl border-t border-slate-200 bg-white p-5 shadow-2xl"
+        className="relative z-10 min-h-0 flex-1 overflow-y-auto bg-white p-5 shadow-2xl"
       >
         <div className="flex items-center justify-between border-b border-slate-100 pb-3.5">
           <div>
@@ -142,9 +142,13 @@ export const ViewRoomModal = ({ room, onClose }) => {
           </div>
 
           {loadingOccupants ? (
-            <div className="mt-3 flex items-center justify-center rounded-xl bg-slate-50 py-5 text-xs text-slate-500">
-              <Loader2 className="mr-2 h-4 w-4 animate-spin text-indigo-600" />
-              {t('Loading occupants...')}
+            <div className="mt-3 space-y-2" aria-busy="true">
+              {Array.from({ length: 2 }, (_, index) => (
+                <div key={index} className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                  <Skeleton className="h-4 w-2/3" />
+                  <Skeleton className="mt-2 h-3 w-1/2" />
+                </div>
+              ))}
             </div>
           ) : occupantError ? (
             <p role="alert" className="mt-3 rounded-xl bg-rose-50 px-3 py-2.5 text-xs text-rose-700">
@@ -288,16 +292,12 @@ export const EditRoomModal = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 mx-auto flex max-w-[440px] items-end justify-center">
-      <div
-        onClick={() => !saving && onClose()}
-        className="fixed inset-0 bg-slate-900/45 backdrop-blur-[1px]"
-      />
+    <div className="fixed inset-0 z-50 mx-auto flex h-[100dvh] max-w-[440px] flex-col bg-slate-50">
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="edit-room-title"
-        className="relative z-10 max-h-[90vh] w-full overflow-y-auto rounded-t-3xl border-t border-slate-200 bg-white p-5 shadow-2xl"
+        className="relative z-10 min-h-0 flex-1 overflow-y-auto bg-white p-5 shadow-2xl"
       >
         <div className="flex items-center justify-between border-b border-slate-100 pb-3.5">
           <h2 id="edit-room-title" className="text-base font-bold text-slate-900">
@@ -396,16 +396,12 @@ export const DeleteRoomDialog = ({ room, onClose, onConfirm }) => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 mx-auto flex max-w-[440px] items-center justify-center p-4">
-      <div
-        onClick={() => !deleting && onClose()}
-        className="fixed inset-0 bg-slate-900/45 backdrop-blur-[1px]"
-      />
+    <div className="fixed inset-0 z-50 mx-auto flex h-[100dvh] max-w-[440px] flex-col bg-slate-50">
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="delete-room-title"
-        className="relative z-10 w-full rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl"
+        className="relative z-10 min-h-0 flex-1 overflow-y-auto bg-white p-5 shadow-2xl"
       >
         <div className="flex items-start gap-3">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-rose-50 text-rose-600">

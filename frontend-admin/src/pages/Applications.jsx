@@ -4,7 +4,6 @@ import {
   CheckCircle2,
   Eye,
   FileText,
-  Loader2,
   Phone,
   Plus,
   Search,
@@ -16,6 +15,7 @@ import {
 import api, { resolveAssetUrl } from '../api/client';
 import { useLanguage } from '../context/languageStore';
 import ThemedDropdown from '../components/ThemedDropdown';
+import Skeleton from '../components/Skeleton';
 
 const STATUS_BADGE = {
   Pending: 'bg-amber-50 text-amber-700',
@@ -357,9 +357,21 @@ const Applications = () => {
       )}
 
       {loading ? (
-        <div className="flex items-center justify-center rounded-2xl border border-slate-200 bg-white py-12 text-sm text-slate-500">
-          <Loader2 className="mr-2 h-4 w-4 animate-spin text-indigo-600" />
-          {t('Loading records...')}
+        <div className="space-y-3" aria-busy="true">
+          {Array.from({ length: 4 }, (_, index) => (
+            <div key={index} className="rounded-2xl border border-slate-200 bg-white p-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex-1 space-y-2">
+                  <Skeleton className="h-4 w-2/3" />
+                  <Skeleton className="h-3 w-1/3" />
+                </div>
+                <Skeleton className="h-6 w-16 rounded-full" />
+              </div>
+              <Skeleton className="mt-4 h-3 w-full" />
+              <Skeleton className="mt-2 h-3 w-4/5" />
+              <Skeleton className="mt-4 h-9 w-28 rounded-xl" />
+            </div>
+          ))}
         </div>
       ) : tab === 'applications' ? (
         filteredApplications.length === 0 ? (
@@ -497,9 +509,8 @@ const Applications = () => {
 
       {/* View Application Details & Aadhaar Modal */}
       {viewingApp && (
-        <div className="fixed inset-0 z-50 mx-auto flex max-w-[440px] items-end justify-center">
-          <div onClick={() => setViewingApp(null)} className="fixed inset-0 bg-slate-900/45" />
-          <div className="relative z-10 max-h-[90vh] w-full overflow-y-auto rounded-t-3xl border-t border-slate-200 bg-white p-5 shadow-2xl">
+        <div className="fixed inset-0 z-50 mx-auto flex h-[100dvh] max-w-[440px] flex-col bg-slate-50">
+          <div className="relative z-10 min-h-0 flex-1 overflow-y-auto bg-white p-5 shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
                 <h2 className="text-base font-bold text-slate-900">{viewingApp.name}</h2>
@@ -557,9 +568,8 @@ const Applications = () => {
 
       {/* Approve & Assign Room Sheet */}
       {approvingApp && (
-        <div className="fixed inset-0 z-50 mx-auto flex max-w-[440px] items-end justify-center">
-          <div onClick={() => !actionBusy && setApprovingApp(null)} className="fixed inset-0 bg-slate-900/45" />
-          <div className="relative z-10 w-full rounded-t-3xl border-t border-slate-200 bg-white p-5 shadow-2xl">
+        <div className="fixed inset-0 z-50 mx-auto flex h-[100dvh] max-w-[440px] flex-col bg-slate-50">
+          <div className="relative z-10 min-h-0 flex-1 overflow-y-auto bg-white p-5 shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
                 <h2 className="text-base font-bold text-slate-900">{t('Approve & Assign Room')}</h2>
@@ -647,9 +657,8 @@ const Applications = () => {
 
       {/* Reject Reason Sheet */}
       {rejectingApp && (
-        <div className="fixed inset-0 z-50 mx-auto flex max-w-[440px] items-end justify-center">
-          <div onClick={() => !actionBusy && setRejectingApp(null)} className="fixed inset-0 bg-slate-900/45" />
-          <div className="relative z-10 w-full rounded-t-3xl border-t border-slate-200 bg-white p-5 shadow-2xl">
+        <div className="fixed inset-0 z-50 mx-auto flex h-[100dvh] max-w-[440px] flex-col bg-slate-50">
+          <div className="relative z-10 min-h-0 flex-1 overflow-y-auto bg-white p-5 shadow-2xl">
             <h2 className="text-base font-bold text-slate-900">{t('Reject Application?')}</h2>
             <p className="mt-1 text-xs text-slate-500">{rejectingApp.name} · {rejectingApp.pgName}</p>
             <form onSubmit={handleRejectSubmit} className="mt-4 space-y-4">
@@ -683,9 +692,8 @@ const Applications = () => {
 
       {/* Walk-in Application Sheet */}
       {walkinOpen && (
-        <div className="fixed inset-0 z-50 mx-auto flex max-w-[440px] items-end justify-center">
-          <div onClick={() => !actionBusy && setWalkinOpen(false)} className="fixed inset-0 bg-slate-900/45" />
-          <div className="relative z-10 w-full rounded-t-3xl border-t border-slate-200 bg-white p-5 shadow-2xl">
+        <div className="fixed inset-0 z-50 mx-auto flex h-[100dvh] max-w-[440px] flex-col bg-slate-50">
+          <div className="relative z-10 min-h-0 flex-1 overflow-y-auto bg-white p-5 shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <h2 className="text-base font-bold text-slate-900">{t('Add Walk-in Application')}</h2>
               <button

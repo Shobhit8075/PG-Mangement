@@ -6,11 +6,11 @@ import {
   DoorOpen,
   FileText,
   IndianRupee,
-  Loader2,
 } from 'lucide-react';
 import api from '../api/client';
 import { useAuth } from '../context/useAuth';
 import CollectionChart from '../components/CollectionChart';
+import Skeleton from '../components/Skeleton';
 import { useLanguage } from '../context/languageStore';
 
 const formatCurrency = (amount) =>
@@ -102,9 +102,24 @@ const Home = () => {
       )}
 
       {loading ? (
-        <div className="flex items-center justify-center rounded-2xl border border-slate-200 bg-white py-12 text-sm text-slate-500">
-          <Loader2 className="mr-2 h-4 w-4 animate-spin text-indigo-600" />
-          {t("Loading today's overview...")}
+        <div className="space-y-4" aria-busy="true">
+          <section aria-label={t("Today's summary")} className="grid grid-cols-2 gap-3">
+            {Array.from({ length: 5 }, (_, index) => (
+              <div
+                key={index}
+                className={`flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3.5 ${
+                  index === 4 ? 'col-span-2' : ''
+                }`}
+              >
+                <Skeleton className="h-10 w-10 shrink-0 rounded-xl" />
+                <div className="min-w-0 flex-1 space-y-2">
+                  <Skeleton className="h-5 w-16" />
+                  <Skeleton className="h-3 w-24" />
+                </div>
+              </div>
+            ))}
+          </section>
+          <Skeleton className="h-56 rounded-2xl" />
         </div>
       ) : (
         <>

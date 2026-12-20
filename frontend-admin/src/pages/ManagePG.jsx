@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import api from '../api/client';
 import QrPreviewModal from '../components/QrPreviewModal';
+import Skeleton from '../components/Skeleton';
 import ThemedDropdown from '../components/ThemedDropdown';
 import { useLanguage } from '../context/languageStore';
 
@@ -69,16 +70,12 @@ const AddPGModal = ({ open, onClose, onCreated }) => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 mx-auto flex max-w-[440px] items-end justify-center">
-      <div
-        onClick={handleClose}
-        className="fixed inset-0 bg-slate-900/45 backdrop-blur-[1px]"
-      />
+    <div className="fixed inset-0 z-50 mx-auto flex h-[100dvh] max-w-[440px] flex-col bg-slate-50">
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="add-pg-title"
-        className="relative z-10 w-full rounded-t-3xl border-t border-slate-200 bg-white p-5 shadow-2xl"
+        className="relative z-10 min-h-0 flex-1 overflow-y-auto bg-white p-5 shadow-2xl"
       >
         <div className="flex items-center justify-between border-b border-slate-100 pb-3.5">
           <div>
@@ -389,9 +386,18 @@ const ManagePG = () => {
       )}
 
       {loading ? (
-        <div className="flex items-center justify-center rounded-2xl border border-slate-200 bg-white py-14 text-sm text-slate-500">
-          <Loader2 className="mr-2 h-4 w-4 animate-spin text-indigo-600" />
-          {t('Loading your PGs...')}
+        <div className="space-y-3" aria-busy="true">
+          {Array.from({ length: 3 }, (_, index) => (
+            <div key={index} className="rounded-2xl border border-slate-200 bg-white p-4">
+              <Skeleton className="h-32 w-full rounded-xl" />
+              <Skeleton className="mt-4 h-4 w-2/3" />
+              <Skeleton className="mt-2 h-3 w-1/2" />
+              <div className="mt-4 flex gap-2">
+                <Skeleton className="h-9 w-24 rounded-xl" />
+                <Skeleton className="h-9 w-20 rounded-xl" />
+              </div>
+            </div>
+          ))}
         </div>
       ) : pgs.length === 0 ? (
         <div className="rounded-2xl border border-slate-200 bg-white px-6 py-12 text-center">

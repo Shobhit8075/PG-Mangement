@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Building2, DoorOpen, Loader2, Plus, Search, X } from 'lucide-react';
+import { Building2, DoorOpen, Plus, Search, X } from 'lucide-react';
 import api from '../api/client';
 import RoomCard from '../components/RoomCard';
+import Skeleton from '../components/Skeleton';
 import { DeleteRoomDialog, EditRoomModal, ViewRoomModal } from '../components/RoomModals';
 import { useLanguage } from '../context/languageStore';
 import ThemedDropdown from '../components/ThemedDropdown';
@@ -230,9 +231,21 @@ const Rooms = () => {
       )}
 
       {loading ? (
-        <div className="flex items-center justify-center rounded-2xl border border-slate-200 bg-white py-12 text-sm text-slate-500">
-          <Loader2 className="mr-2 h-4 w-4 animate-spin text-indigo-600" />
-          {t('Loading rooms...')}
+        <div className="space-y-3" aria-busy="true">
+          {Array.from({ length: 3 }, (_, index) => (
+            <div key={index} className="rounded-2xl border border-slate-200 bg-white p-4">
+              <div className="flex items-center justify-between">
+                <Skeleton className="h-5 w-24" />
+                <Skeleton className="h-6 w-16 rounded-full" />
+              </div>
+              <Skeleton className="mt-3 h-3 w-2/3" />
+              <div className="mt-4 grid grid-cols-3 gap-3">
+                <Skeleton className="h-10 rounded-xl" />
+                <Skeleton className="h-10 rounded-xl" />
+                <Skeleton className="h-10 rounded-xl" />
+              </div>
+            </div>
+          ))}
         </div>
       ) : filteredRooms.length === 0 ? (
         <div className="rounded-2xl border border-slate-200 bg-white px-6 py-10 text-center">
@@ -265,12 +278,8 @@ const Rooms = () => {
 
       {/* Pick PG Modal when adding rooms with All PGs selected */}
       {pickPgModalOpen && (
-        <div className="fixed inset-0 z-50 mx-auto flex max-w-[440px] items-end justify-center">
-          <div
-            onClick={() => setPickPgModalOpen(false)}
-            className="fixed inset-0 bg-slate-900/45 backdrop-blur-[1px]"
-          />
-          <div className="relative z-10 w-full rounded-t-3xl border-t border-slate-200 bg-white p-5 shadow-2xl">
+        <div className="fixed inset-0 z-50 mx-auto flex h-[100dvh] max-w-[440px] flex-col bg-slate-50">
+          <div className="relative z-10 min-h-0 flex-1 overflow-y-auto bg-white p-5 shadow-2xl">
             <div className="flex items-center justify-between pb-3">
               <div>
                 <h2 className="text-base font-bold text-slate-900">{t('Select PG')}</h2>

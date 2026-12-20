@@ -88,9 +88,7 @@ const AdminLayout = () => {
                 <span className="block text-sm font-bold tracking-tight text-slate-900">
                   StayEase
                 </span>
-                <span className="block text-[10px] font-semibold tracking-wider text-indigo-600 uppercase">
-                  {t('Owner Console')}
-                </span>
+                
               </div>
             </div>
           </div>
