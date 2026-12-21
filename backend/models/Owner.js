@@ -27,6 +27,11 @@ const ownerSchema = new mongoose.Schema(
     joinedAt: { type: String, default: () => new Date().toISOString().slice(0, 10) },
     gstin: { type: String, default: "" },
     notes: { type: String, default: "" },
+    customRoomTypes: { type: [String], default: [] },
+    customFacilities: {
+      type: [{ _id: false, id: { type: String, required: true }, name: { type: String, required: true } }],
+      default: [],
+    },
   },
   { timestamps: true }
 );

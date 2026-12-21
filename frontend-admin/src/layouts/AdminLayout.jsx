@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import api from '../api/client';
 import { useLanguage } from '../context/languageStore';
+import { useAuth } from '../context/useAuth';
 
 const BOTTOM_LEFT_NAV = [
   { to: '/', label: 'Home', icon: Home },
@@ -35,11 +36,36 @@ const QUICK_ADD_ITEMS = [
 
 const AdminLayout = () => {
   const { t } = useLanguage();
+  const { admin } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
   const [addSheetOpen, setAddSheetOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [planActive, setPlanActive] = useState(null);
+  useEffect(() => {
+    let active = true;
+    const refreshPlanStatus = () => {
+      api.get('/owner/subscription')
+        .then((res) => {
+          if (!active) return;
+          const current = res.data?.data?.currentSubscription;
+          setPlanActive(Boolean(current && ['Active', 'Trial'].includes(current.status)));
+        })
+        .catch(() => {
+          if (active) setPlanActive(Boolean(admin?.subscription && ['Active', 'Trial'].includes(admin.subscription.status)));
+        });
+    };
+    refreshPlanStatus();
+    window.addEventListener('focus', refreshPlanStatus);
+    const refreshTimer = window.setInterval(refreshPlanStatus, 60_000);
+    return () => {
+      active = false;
+      window.removeEventListener('focus', refreshPlanStatus);
+      window.clearInterval(refreshTimer);
+    };
+  }, [admin?.subscription?.id, admin?.subscription?.status, location.pathname]);
+
   useEffect(() => {
     let active = true;
     if (location.pathname === '/notifications') setUnreadCount(0);
@@ -88,7 +114,9 @@ const AdminLayout = () => {
                 <span className="block text-sm font-bold tracking-tight text-slate-900">
                   StayEase
                 </span>
-                
+                <span className={`block text-[10px] font-semibold tracking-wider uppercase ${planActive ? 'text-indigo-600' : 'text-slate-500'}`}>
+                  {planActive === null ? t('Checking plan...') : t(planActive ? 'Plan Active' : 'Plan Inactive')}
+                </span>
               </div>
             </div>
           </div>

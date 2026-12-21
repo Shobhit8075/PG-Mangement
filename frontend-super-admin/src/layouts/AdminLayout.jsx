@@ -14,6 +14,7 @@ const PAGE_DESCRIPTIONS = {
   "/reports": "Analyze city growth, occupancy trends, and export financial reports.",
   "/profile": "View and update your Super Admin account profile.",
   "/settings": "Configure platform branding, tax rules, payment gateways, and security.",
+  "/support-tickets": "Review and respond to owner support tokens.",
   "/more": "Quick access to billing, administration, and platform controls.",
 };
 

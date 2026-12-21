@@ -15,6 +15,8 @@ import Profile from './pages/Profile';
 import EditProfile from './pages/EditProfile';
 import Notifications from './pages/Notifications';
 import Skeleton from './components/Skeleton';
+import Subscription from './pages/Subscription';
+import HelpSupport from './pages/HelpSupport';
 
 const AuthGate = ({ requireAuth }) => {
   const { admin, loading } = useAuth();
@@ -84,6 +86,8 @@ const App = () => (
             <Route path="/profile" element={<Profile />} />
             <Route path="/profile/edit" element={<EditProfile />} />
             <Route path="/notifications" element={<Notifications />} />
+            <Route path="/subscription" element={<Subscription />} />
+            <Route path="/support" element={<HelpSupport />} />
           </Route>
         </Route>
 

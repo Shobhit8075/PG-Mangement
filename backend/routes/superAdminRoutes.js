@@ -1,5 +1,6 @@
 const express = require("express");
 const ctrl = require("../controllers/superAdminController");
+const supportCtrl = require("../controllers/supportTicketController");
 const { requireSuperAdmin } = require("../middleware/authMiddleware");
 
 const router = express.Router();
@@ -44,6 +45,10 @@ router.patch("/payments/:id", ctrl.updatePayment);
 router.get("/notifications", ctrl.getNotifications);
 router.patch("/notifications/read-all", ctrl.markAllNotificationsRead);
 router.patch("/notifications/:id/read", ctrl.markNotificationRead);
+
+// Owner support tickets
+router.get("/support-tickets", supportCtrl.getAllTickets);
+router.patch("/support-tickets/:id", supportCtrl.updateTicket);
 
 // Settings & Demo Reset
 router.get("/settings", ctrl.getSettings);

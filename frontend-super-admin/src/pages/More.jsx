@@ -6,6 +6,7 @@ import {
   Settings,
   LogOut,
   ChevronRight,
+  LifeBuoy,
 } from "lucide-react";
 import { useAdmin } from "../context/adminStore";
 
@@ -37,6 +38,13 @@ const LINKS = [
     path: "/settings",
     icon: Settings,
     color: "bg-slate-100 text-slate-700",
+  },
+  {
+    name: "Support Tickets",
+    desc: "Owner questions and issue tracking",
+    path: "/support-tickets",
+    icon: LifeBuoy,
+    color: "bg-indigo-50 text-indigo-600",
   },
 ];
 

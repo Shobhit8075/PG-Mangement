@@ -1,0 +1,240 @@
+import { useEffect, useState } from 'react';
+import { CalendarDays, Check, Crown, Sparkles, Zap } from 'lucide-react';
+import api from '../api/client';
+import { useLanguage } from '../context/languageStore';
+import { useAuth } from '../context/useAuth';
+
+const formatCurrency = (value) =>
+  `₹${Number(value || 0).toLocaleString('en-IN')}`;
+
+const fetchSubscription = async () => {
+  const response = await api.get('/owner/subscription');
+  const data = response.data?.data;
+  if (!data || !Array.isArray(data.availablePlans)) {
+    throw new Error('Subscription response format is invalid.');
+  }
+  return data;
+};
+
+const getRemainingDays = (subscription) => {
+  const apiValue = Number(subscription?.remainingDays);
+  if (subscription?.remainingDays !== undefined && Number.isFinite(apiValue)) return apiValue;
+  if (!subscription?.renewalDate) return null;
+  const renewal = new Date(`${subscription.renewalDate}T00:00:00Z`);
+  if (Number.isNaN(renewal.getTime())) return null;
+  const today = new Date();
+  today.setUTCHours(0, 0, 0, 0);
+  return Math.max(0, Math.ceil((renewal.getTime() - today.getTime()) / 86400000));
+};
+
+const Subscription = () => {
+  const { t } = useLanguage();
+  const { admin } = useAuth();
+  const [subscription, setSubscription] = useState(null);
+  const [availablePlans, setAvailablePlans] = useState([]);
+  const [quotas, setQuotas] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [checkoutNotice, setCheckoutNotice] = useState('');
+  const remainingDays = getRemainingDays(subscription);
+
+  useEffect(() => {
+    let active = true;
+    fetchSubscription()
+      .then((data) => {
+        if (!active) return;
+        setSubscription(data.currentSubscription || null);
+        setAvailablePlans(data.availablePlans);
+        setQuotas(data.quotas || null);
+      })
+      .catch((err) => {
+        if (!active) return;
+        if (admin?.subscription) setSubscription(admin.subscription);
+        if (Array.isArray(admin?.availablePlans)) setAvailablePlans(admin.availablePlans);
+        setError(
+          err.response?.data?.message ||
+            err.message ||
+            'Unable to load subscription details. Please try again.'
+        );
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [admin?.subscription]);
+
+  return (
+    <div className="space-y-4 p-4 pb-8">
+      <div>
+        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-indigo-600">
+          {t('Billing')}
+        </p>
+        <h1 className="mt-1 text-xl font-bold text-slate-900">
+          {t('Subscription Plans')}
+        </h1>
+      </div>
+
+      {error && !subscription && (
+        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700">
+          {t(error)}
+        </div>
+      )}
+
+      <section className="overflow-hidden rounded-3xl bg-gradient-to-br from-slate-800 to-slate-950 p-4 text-white shadow-lg shadow-slate-900/15">
+        {loading ? (
+          <div>
+            <div className="h-5 w-36 animate-pulse rounded bg-white/10" />
+            <div className="mt-4 grid grid-cols-2 gap-2">
+              <div className="h-16 animate-pulse rounded-2xl bg-white/10" />
+              <div className="h-16 animate-pulse rounded-2xl bg-white/10" />
+            </div>
+          </div>
+        ) : error && !subscription ? (
+          <div className="text-xs text-slate-300">{t('Subscription details could not be loaded.')}</div>
+        ) : subscription ? (
+          <>
+            <div className="flex items-center justify-between gap-3 border-b border-white/10 pb-3">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-400/15 text-indigo-300">
+                  <CalendarDays className="h-4 w-4" />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-300">{t('Current Plan')}</p>
+                  <p className="truncate text-sm font-bold">{subscription.planName}</p>
+                </div>
+              </div>
+              <span className="shrink-0 rounded-full border border-indigo-400/25 bg-indigo-400/15 px-2.5 py-1 text-[10px] font-bold text-indigo-200">
+                {remainingDays ?? '-'} {t('days left')}
+              </span>
+            </div>
+
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <div className="rounded-2xl border border-white/10 bg-white/[0.06] p-3">
+                <p className="text-[10px] text-slate-400">{t('Valid From')}</p>
+                <p className="mt-1 text-xs font-semibold">{subscription.startDate || '-'}</p>
+              </div>
+              <div className="rounded-2xl border border-white/10 bg-white/[0.06] p-3">
+                <p className="text-[10px] text-slate-400">{t('Valid Until')}</p>
+                <p className="mt-1 text-xs font-semibold">{subscription.renewalDate || '-'}</p>
+              </div>
+            </div>
+
+            <div className="mt-2 rounded-2xl border border-white/10 bg-white/[0.06] p-3">
+              <p className="text-[10px] text-slate-400">{t('Status')}</p>
+              <p className="mt-1 text-xs font-bold uppercase text-indigo-300">{t(subscription.status)}</p>
+            </div>
+
+            <div className="mt-2 flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[0.06] p-3">
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-indigo-400/15 text-indigo-300">
+                  <Sparkles className="h-4 w-4" />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-[10px] uppercase tracking-wide text-slate-400">{t('Active Plan Remaining')}</p>
+                  <p className="truncate text-xs font-bold">{subscription.planName}</p>
+                </div>
+              </div>
+              <span className="shrink-0 rounded-full border border-indigo-400/25 bg-indigo-400/15 px-2.5 py-1 text-[10px] font-bold text-indigo-200">
+                {remainingDays ?? '-'} {t('days left')}
+              </span>
+            </div>
+
+            <div className="mt-2 flex items-center justify-between px-1 text-xs text-slate-300">
+              <div className="flex items-center gap-2"><Crown className="h-3.5 w-3.5 text-indigo-300" />{t(subscription.cycle)}</div>
+              <p className="text-sm font-bold">{formatCurrency(subscription.amount)}</p>
+            </div>
+          </>
+        ) : (
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-300">{t('Current Plan')}</p>
+            <p className="mt-2 text-sm font-bold">{t('No Active Subscription')}</p>
+            <p className="mt-1 text-xs text-slate-400">{t('No active subscription is assigned to this account.')}</p>
+          </div>
+        )}
+      </section>
+      {!loading && (!error || Boolean(subscription)) && (
+        <section className="rounded-2xl border border-slate-200 bg-white p-4">
+          <h2 className="text-sm font-bold text-slate-900">{t('Message & Receipt Quotas')}</h2>
+          <p className="mt-1 text-[11px] text-slate-500">
+            {t('Quota tracking status for this account')}
+          </p>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            {[
+              ['SMS Receipts', quotas?.sms],
+              ['WhatsApp Receipts', quotas?.whatsapp],
+            ].map(([label, quota]) => (
+              <div key={label} className="rounded-xl border border-slate-100 bg-slate-50 p-3">
+                <p className="text-xs font-semibold text-slate-800">{t(label)}</p>
+                <p className="mt-1 text-[11px] text-slate-500">
+                  {quota?.configured
+                    ? `${quota.available ?? '—'} ${t('available')}`
+                    : t(quota?.status || 'Not configured')}
+                </p>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {!loading && (!error || Boolean(subscription)) && (
+        <section className="rounded-2xl border border-slate-200 bg-white p-4">
+          <h2 className="text-sm font-bold text-slate-900">
+            {t('Available Plans')} ({availablePlans.length})
+          </h2>
+          <p className="mt-1 text-[11px] text-slate-500">{t('Plans currently available from Super Admin')}</p>
+          {checkoutNotice && <p role="status" className="mt-3 rounded-xl border border-indigo-100 bg-indigo-50 px-3 py-2 text-xs font-medium text-indigo-700">{t(checkoutNotice)}</p>}
+          {error && availablePlans.length === 0 && (
+            <p className="mt-2 text-xs text-rose-600">{t('Additional plan details could not be loaded.')}</p>
+          )}
+          {availablePlans.length ? (
+            <div className="mt-3 space-y-3">
+              {availablePlans.map((plan) => {
+                const isCurrent = plan.id === subscription?.templateId || plan.id === subscription?.planId;
+                return (
+                  <article key={plan.id} className={`overflow-hidden rounded-2xl border bg-white p-4 shadow-sm ${isCurrent ? 'border-indigo-300 ring-1 ring-indigo-100' : 'border-slate-200'}`}>
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="text-sm font-bold text-slate-900">{plan.name}</h3>
+                          {isCurrent && <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-indigo-700">{t('Current Plan')}</span>}
+                        </div>
+                        {plan.tagline && <p className="mt-1 text-[11px] text-slate-500">{plan.tagline}</p>}
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <p className="text-xl font-extrabold tracking-tight text-indigo-700">{formatCurrency(plan.amount)}</p>
+                        <p className="mt-0.5 text-[9px] font-bold uppercase tracking-wide text-slate-400">{t(plan.cycle)}</p>
+                      </div>
+                    </div>
+                    <div className="my-3 h-px bg-slate-100" />
+                    <ul className="space-y-2">
+                      <li className="flex items-center gap-2 text-[11px] text-slate-600"><Check className="h-3.5 w-3.5 shrink-0 text-indigo-600" /><span>{t('Billing Cycle')}: <strong className="font-semibold text-slate-800">{t(plan.cycle)}</strong></span></li>
+                      <li className="flex items-center gap-2 text-[11px] text-slate-600"><Check className="h-3.5 w-3.5 shrink-0 text-indigo-600" /><span>{t('Duration')}: <strong className="font-semibold text-slate-800">{plan.durationDays} {t('days')}</strong></span></li>
+                      <li className="flex items-center gap-2 text-[11px] text-slate-600"><Check className="h-3.5 w-3.5 shrink-0 text-indigo-600" /><span>{t('Status')}: <strong className="font-semibold text-slate-800">{plan.active ? t('Active') : t('Archived')}</strong></span></li>
+                      {plan.features?.map((feature) => <li key={feature} className="flex items-center gap-2 text-[11px] text-slate-600"><Check className="h-3.5 w-3.5 shrink-0 text-indigo-600" />{feature}</li>)}
+                    </ul>
+                    <button
+                      type="button"
+                      disabled={isCurrent}
+                      onClick={() => setCheckoutNotice('Checkout is not available yet.')}
+                      className={`mt-3 flex min-h-10 w-full items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-center text-[11px] font-bold transition ${isCurrent ? 'cursor-default bg-slate-100 text-slate-500' : 'bg-indigo-600 text-white shadow-sm shadow-indigo-200 hover:bg-indigo-700 active:scale-[0.99]'}`}
+                    >
+                      {!isCurrent && <Zap className="h-3.5 w-3.5" />}
+                      {isCurrent ? t('Current Plan') : `${t('Switch to Plan')} (${formatCurrency(plan.amount)})`}
+                    </button>
+                  </article>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="mt-2 text-xs text-slate-500">{t('No plans are currently available.')}</p>
+          )}
+        </section>
+      )}
+    </div>
+  );
+};
+
+export default Subscription;

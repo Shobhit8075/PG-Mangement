@@ -1,6 +1,7 @@
 const mongoose = require("mongoose");
 const Owner = require("../models/Owner");
 const Subscription = require("../models/Subscription");
+const SubscriptionTemplate = require("../models/SubscriptionTemplate");
 const PgBuilding = require("../models/PgBuilding");
 const {
   signToken,
@@ -31,25 +32,95 @@ const findOwnerById = async (id, extraSelect = "") => {
   return owner;
 };
 
+const getAvailableTemplates = (templates, subscriptions) => {
+  const redeemedTemplateIds = new Set(
+    subscriptions.map((subscription) => subscription.templateId || subscription.planId)
+  );
+  return templates.filter((template) => {
+    const templateId = template.code || String(template._id);
+    return Number(template.amount) > 0 || !redeemedTemplateIds.has(templateId);
+  });
+};
+
 const enrichOwnerProfile = async (ownerDoc) => {
   const ownerId = ownerDoc.code || String(ownerDoc._id);
-  const [subs, pgCount] = await Promise.all([
-    Subscription.find({ ownerId }).sort({ startDate: -1, createdAt: -1 }),
+  const ownerIds = [ownerId, String(ownerDoc._id)];
+  const [subs, pgCount, availablePlans] = await Promise.all([
+    Subscription.find({ ownerId: { $in: [...new Set(ownerIds)] } }).sort({
+      startDate: -1,
+      createdAt: -1,
+    }),
     PgBuilding.countDocuments({ ownerId }),
+    SubscriptionTemplate.find({ active: true }).sort({ createdAt: -1 }),
   ]);
 
+  const today = new Date().toISOString().slice(0, 10);
   const currentSubscription =
-    subs.find((s) => ["Active", "Trial", "Pending"].includes(s.status)) ||
-    subs[0] ||
-    null;
+    subs.find(
+      (subscription) =>
+        ["Active", "Trial"].includes(subscription.status) &&
+        subscription.renewalDate >= today
+    ) || null;
+  const availableTemplates = getAvailableTemplates(availablePlans, subs);
 
   const profile = ownerDoc.toJSON();
   profile.pgCount = pgCount;
   profile.subscription = currentSubscription
     ? currentSubscription.toJSON()
     : null;
+  profile.availablePlans = availableTemplates.map((plan) => plan.toJSON());
   return profile;
 };
+
+exports.getSubscription = asyncHandler(async (req, res) => {
+  const owner = await findOwnerById(req.owner.id);
+  if (!owner) {
+    return res
+      .status(404)
+      .json({ success: false, message: "Owner account not found" });
+  }
+
+  const ownerId = owner.code || String(owner._id);
+  const ownerIds = [ownerId, String(owner._id)];
+  const [subscriptions, availablePlans] = await Promise.all([
+    Subscription.find({
+      ownerId: { $in: [...new Set(ownerIds)] },
+    }).sort({ startDate: -1, createdAt: -1 }),
+    SubscriptionTemplate.find({ active: true }).sort({ createdAt: -1 }),
+  ]);
+  const today = new Date().toISOString().slice(0, 10);
+  const current =
+    subscriptions.find(
+      (subscription) =>
+        ["Active", "Trial"].includes(subscription.status) &&
+        subscription.renewalDate >= today
+    ) || null;
+  const remainingTemplates = getAvailableTemplates(availablePlans, subscriptions);
+  const remainingDays = current
+    ? Math.max(
+        0,
+        Math.ceil(
+          (new Date(`${current.renewalDate}T00:00:00.000Z`).getTime() -
+            new Date(`${today}T00:00:00.000Z`).getTime()) /
+            86400000
+        )
+      )
+    : null;
+
+  return res.status(200).json({
+    success: true,
+    data: {
+      currentSubscription: current
+        ? { ...current.toJSON(), remainingDays }
+        : null,
+      availablePlans: remainingTemplates.map((plan) => plan.toJSON()),
+      quotas: {
+        sms: { configured: false, status: "Not configured" },
+        whatsapp: { configured: false, status: "Not configured" },
+      },
+    },
+  });
+});
 
 exports.login = asyncHandler(async (req, res) => {
   const { identifier, password } = req.body || {};
@@ -121,7 +192,7 @@ exports.updateMe = asyncHandler(async (req, res) => {
       .json({ success: false, message: "Owner account not found" });
   }
 
-  const { name, address, city, gstin } = req.body || {};
+  const { name, phone, address, city, gstin } = req.body || {};
   if (name !== undefined) {
     const cleanName = String(name).trim();
     if (cleanName.length < 2) {
@@ -131,6 +202,30 @@ exports.updateMe = asyncHandler(async (req, res) => {
       });
     }
     owner.name = cleanName;
+  }
+  if (phone !== undefined) {
+    const cleanPhone = String(phone).trim();
+    const normalizedPhone = normalizePhone(cleanPhone);
+    if (cleanPhone && (normalizedPhone.length < 7 || normalizedPhone.length > 15)) {
+      return res.status(400).json({
+        success: false,
+        message: "Enter a valid phone number",
+      });
+    }
+    if (normalizedPhone) {
+      const duplicate = await Owner.findOne({
+        phoneNormalized: normalizedPhone,
+        _id: { $ne: owner._id },
+      }).select("_id");
+      if (duplicate) {
+        return res.status(409).json({
+          success: false,
+          message: "Phone number is already in use",
+        });
+      }
+    }
+    owner.phone = cleanPhone;
+    owner.phoneNormalized = normalizedPhone || undefined;
   }
   if (address !== undefined) owner.address = String(address).trim();
   if (city !== undefined) owner.city = String(city).trim();

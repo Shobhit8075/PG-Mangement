@@ -7,6 +7,7 @@ import {
   BarChart3,
   Settings,
   ShieldCheck,
+  LifeBuoy,
 } from "lucide-react";
 import { useAdmin } from "../context/adminStore";
 
@@ -29,6 +30,7 @@ const Sidebar = () => {
           icon: Users,
           badge: pendingOwners || null,
         },
+        { name: "Support Tickets", path: "/support-tickets", icon: LifeBuoy },
       ],
     },
     {

@@ -65,6 +65,10 @@ export const superAdminApi = {
   markAllNotificationsRead: () =>
     apiClient.patch("/api/super-admin/notifications/read-all"),
 
+  getSupportTickets: () => apiClient.get("/api/super-admin/support-tickets"),
+  updateSupportTicket: (id, payload) =>
+    apiClient.patch(`/api/super-admin/support-tickets/${id}`, payload),
+
   getSettings: () => apiClient.get("/api/super-admin/settings"),
   updateSettings: (payload) => apiClient.put("/api/super-admin/settings", payload),
   resetDemo: () => apiClient.post("/api/super-admin/reset-demo"),

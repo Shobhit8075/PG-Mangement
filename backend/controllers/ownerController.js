@@ -29,7 +29,6 @@ const FACILITIES = [
   { id: "cctv", name: "CCTV" },
 ];
 
-const FACILITY_MAP = new Map(FACILITIES.map((f) => [f.id, f]));
 
 const asyncHandler = (fn) => (req, res) =>
   Promise.resolve(fn(req, res)).catch((err) => {
@@ -70,14 +69,15 @@ const generateUniquePgSlug = async (name) => {
   return candidate;
 };
 
-const normalizeFacilities = (ids) => {
+const normalizeFacilities = (ids, customFacilities = []) => {
   if (!Array.isArray(ids)) return [];
+  const facilityMap = new Map([...FACILITIES, ...customFacilities].map((facility) => [facility.id, facility]));
   const seen = new Set();
   const normalized = [];
   for (const raw of ids) {
     const id = typeof raw === "string" ? raw : raw?.id;
     if (!id || seen.has(id)) continue;
-    const found = FACILITY_MAP.get(id);
+    const found = facilityMap.get(id);
     if (found) {
       seen.add(id);
       normalized.push(found);
@@ -529,11 +529,74 @@ exports.updatePG = asyncHandler(async (req, res) => {
 });
 
 // --- ROOMS & FACILITIES ---
-exports.getRoomTypes = (_req, res) =>
-  res.status(200).json({ success: true, data: { roomTypes: ROOM_TYPES } });
+const getOwnerForCatalog = async (ownerId) => {
+  let owner = await Owner.findOne({ code: ownerId });
+  if (!owner && mongoose.Types.ObjectId.isValid(ownerId)) owner = await Owner.findById(ownerId);
+  return owner;
+};
 
-exports.getFacilities = (_req, res) =>
-  res.status(200).json({ success: true, data: { facilities: FACILITIES } });
+const getCombinedRoomTypes = (owner) => [...ROOM_TYPES, ...(owner?.customRoomTypes || [])];
+const getCombinedFacilities = (owner) => [...FACILITIES, ...(owner?.customFacilities || [])];
+
+exports.getRoomTypes = asyncHandler(async (req, res) => {
+  const owner = await getOwnerForCatalog(req.owner.id);
+  return res.status(200).json({ success: true, data: { roomTypes: getCombinedRoomTypes(owner), customRoomTypes: owner?.customRoomTypes || [] } });
+});
+
+exports.getFacilities = asyncHandler(async (req, res) => {
+  const owner = await getOwnerForCatalog(req.owner.id);
+  return res.status(200).json({ success: true, data: { facilities: getCombinedFacilities(owner), customFacilities: owner?.customFacilities || [] } });
+});
+
+exports.createRoomType = asyncHandler(async (req, res) => {
+  const name = String(req.body?.name || "").trim();
+  if (name.length < 2 || name.length > 40) {
+    return res.status(400).json({ success: false, message: "Room type name must be between 2 and 40 characters" });
+  }
+  const owner = await getOwnerForCatalog(req.owner.id);
+  if (!owner) return res.status(404).json({ success: false, message: "Owner account not found" });
+  if (getCombinedRoomTypes(owner).some((type) => type.toLowerCase() === name.toLowerCase())) {
+    return res.status(409).json({ success: false, message: "This room type already exists" });
+  }
+  owner.customRoomTypes.push(name);
+  await owner.save();
+  return res.status(201).json({ success: true, data: { roomTypes: getCombinedRoomTypes(owner), customRoomTypes: owner.customRoomTypes } });
+});
+
+exports.deleteRoomType = asyncHandler(async (req, res) => {
+  const name = String(req.query?.name || "").trim();
+  const owner = await getOwnerForCatalog(req.owner.id);
+  if (!owner) return res.status(404).json({ success: false, message: "Owner account not found" });
+  owner.customRoomTypes = (owner.customRoomTypes || []).filter((type) => type !== name);
+  await owner.save();
+  return res.status(200).json({ success: true, data: { roomTypes: getCombinedRoomTypes(owner), customRoomTypes: owner.customRoomTypes } });
+});
+
+exports.createFacility = asyncHandler(async (req, res) => {
+  const name = String(req.body?.name || "").trim();
+  if (name.length < 2 || name.length > 40) {
+    return res.status(400).json({ success: false, message: "Facility name must be between 2 and 40 characters" });
+  }
+  const owner = await getOwnerForCatalog(req.owner.id);
+  if (!owner) return res.status(404).json({ success: false, message: "Owner account not found" });
+  if (getCombinedFacilities(owner).some((facility) => facility.name.toLowerCase() === name.toLowerCase())) {
+    return res.status(409).json({ success: false, message: "This facility already exists" });
+  }
+  const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  if (!slug) return res.status(400).json({ success: false, message: "Facility name must contain letters or numbers" });
+  const id = `custom-${slug}`;
+  owner.customFacilities.push({ id, name });
+  await owner.save();
+  return res.status(201).json({ success: true, data: { facilities: getCombinedFacilities(owner), customFacilities: owner.customFacilities } });
+});
+
+exports.deleteFacility = asyncHandler(async (req, res) => {
+  const owner = await getOwnerForCatalog(req.owner.id);
+  if (!owner) return res.status(404).json({ success: false, message: "Owner account not found" });
+  owner.customFacilities = (owner.customFacilities || []).filter((facility) => facility.id !== req.params.id);
+  await owner.save();
+  return res.status(200).json({ success: true, data: { facilities: getCombinedFacilities(owner), customFacilities: owner.customFacilities } });
+});
 
 exports.getAllRooms = asyncHandler(async (req, res) => {
   const ownerId = req.owner.id;
@@ -643,6 +706,7 @@ exports.createRoom = asyncHandler(async (req, res) => {
     });
   }
 
+  const catalogOwner = await getOwnerForCatalog(req.owner.id);
   const room = await Room.create({
     code: makeCode("RM"),
     pgId,
@@ -653,7 +717,7 @@ exports.createRoom = asyncHandler(async (req, res) => {
     occupiedBeds: 0,
     roomRentOnly: rent,
     foodRent: food,
-    facilities: normalizeFacilities(facilities),
+    facilities: normalizeFacilities(facilities, catalogOwner?.customFacilities),
   });
 
   await syncPgStats(pg);
@@ -730,7 +794,8 @@ exports.createRoomsBulk = asyncHandler(async (req, res) => {
     });
   }
 
-  const normalizedFacilities = normalizeFacilities(facilities);
+  const catalogOwner = await getOwnerForCatalog(req.owner.id);
+  const normalizedFacilities = normalizeFacilities(facilities, catalogOwner?.customFacilities);
   const docs = numbersToCreate.map((num) => ({
     code: makeCode("RM"),
     pgId,
@@ -813,7 +878,10 @@ exports.updateRoom = asyncHandler(async (req, res) => {
   if (roomType !== undefined) room.roomType = roomType;
   if (roomRentOnly !== undefined) room.roomRentOnly = Math.max(0, Number(roomRentOnly) || 0);
   if (foodRent !== undefined) room.foodRent = Math.max(0, Number(foodRent) || 0);
-  if (facilities !== undefined) room.facilities = normalizeFacilities(facilities);
+  if (facilities !== undefined) {
+    const catalogOwner = await getOwnerForCatalog(req.owner.id);
+    room.facilities = normalizeFacilities(facilities, catalogOwner?.customFacilities);
+  }
 
   await room.save();
   await syncPgStats(pg);

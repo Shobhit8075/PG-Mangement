@@ -74,6 +74,15 @@ const createAdminNotification = async ({ title, message, route }) => {
   }
 };
 
+const ownerHasRedeemedFreeTemplate = async (owner, templateId) => {
+  const ownerIds = [...new Set([owner.code || String(owner._id), String(owner._id)])];
+  const filter = {
+    ownerId: { $in: ownerIds },
+    $or: [{ templateId }, { planId: templateId }],
+  };
+  return Boolean(await Subscription.exists(filter));
+};
+
 const SUBSCRIPTION_DURATIONS = {
   Yearly: 365,
   Monthly: 30,
@@ -91,6 +100,14 @@ const createSubscriptionFromTemplate = async (
 ) => {
   const templateId = template.code || String(template._id);
   const ownerId = owner.code || String(owner._id);
+  if (
+    (Number(template.amount) <= 0 || template.cycle === "Free Trial") &&
+    (await ownerHasRedeemedFreeTemplate(owner, templateId))
+  ) {
+    const error = new Error("This free plan has already been redeemed by this owner");
+    error.status = 409;
+    throw error;
+  }
   const existingSubscription = await Subscription.exists({
     ownerId,
     status: { $in: ["Active", "Trial", "Pending"] },
@@ -954,6 +971,16 @@ exports.updateSubscription = asyncHandler(async (req, res) => {
   const owner = await findDoc(Owner, sub.ownerId);
   if (!owner) {
     return res.status(404).json({ success: false, message: "Owner not found" });
+  }
+  const resolvedTemplateId = template.code || String(template._id);
+  if (
+    (Number(template.amount) <= 0 || template.cycle === "Free Trial") &&
+    (await ownerHasRedeemedFreeTemplate(owner, resolvedTemplateId))
+  ) {
+    return res.status(409).json({
+      success: false,
+      message: "This free plan has already been redeemed by this owner",
+    });
   }
   const previousOwnerPlan = owner
     ? {

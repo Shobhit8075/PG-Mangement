@@ -10,6 +10,7 @@ import Setting from "./pages/Setting";
 import Profile from "./pages/Profile";
 import More from "./pages/More";
 import Login from "./pages/Login";
+import SupportTickets from "./pages/SupportTickets";
 
 const App = () => {
   const { isAuthenticated } = useAdmin();
@@ -28,6 +29,7 @@ const App = () => {
         <Route path="/payments" element={<Payments />} />
         <Route path="/reports" element={<Reports />} />
         <Route path="/settings" element={<Setting />} />
+        <Route path="/support-tickets" element={<SupportTickets />} />
         <Route path="/profile" element={<Profile />} />
         <Route path="/more" element={<More />} />
         <Route path="*" element={<Navigate to="/" replace />} />
