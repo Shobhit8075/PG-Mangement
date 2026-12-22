@@ -119,28 +119,6 @@ const Setting = () => {
             </div>
 
             <div className="space-y-3 border-t border-slate-100 pt-4">
-              <label className="flex items-center justify-between rounded-xl border border-slate-200 p-3.5">
-                <div>
-                  <p className="text-sm font-semibold text-slate-900">
-                    Auto-approve Verified Owner PGs
-                  </p>
-                  <p className="text-xs text-slate-500">
-                    Skip manual review for new properties added by KYC-verified owners
-                  </p>
-                </div>
-                <input
-                  type="checkbox"
-                  checked={form.autoApproveVerifiedOwners}
-                  onChange={(e) =>
-                    setForm({
-                      ...form,
-                      autoApproveVerifiedOwners: e.target.checked,
-                    })
-                  }
-                  className="h-4 w-4 rounded text-indigo-600"
-                />
-              </label>
-
               <label className="flex items-center justify-between rounded-xl border border-rose-200 bg-rose-50/40 p-3.5">
                 <div>
                   <p className="text-sm font-semibold text-rose-900">
@@ -280,7 +258,7 @@ const Setting = () => {
             {[
               [
                 "emailAlerts",
-                "Email Alerts for KYC & Failed Payments",
+                "Email Alerts for Failed Payments",
                 "Receive instant emails when new PG owners register or renewals fail",
               ],
               [

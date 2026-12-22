@@ -68,17 +68,24 @@ const AdminLayout = () => {
 
   useEffect(() => {
     let active = true;
-    if (location.pathname === '/notifications') setUnreadCount(0);
-    api
-      .get('/owner/dashboard/home')
-      .then((res) => {
-        if (active && location.pathname !== '/notifications') {
-          setUnreadCount(res.data?.data?.unreadNotifications || 0);
-        }
-      })
-      .catch(() => {});
+    const refreshUnreadCount = () => {
+      if (location.pathname === '/notifications') {
+        setUnreadCount(0);
+        return;
+      }
+      api.get('/owner/dashboard/home')
+        .then((res) => {
+          if (active) setUnreadCount(res.data?.data?.unreadNotifications || 0);
+        })
+        .catch(() => {});
+    };
+    refreshUnreadCount();
+    window.addEventListener('focus', refreshUnreadCount);
+    const refreshTimer = window.setInterval(refreshUnreadCount, 15_000);
     return () => {
       active = false;
+      window.removeEventListener('focus', refreshUnreadCount);
+      window.clearInterval(refreshTimer);
     };
   }, [location.pathname]);
 

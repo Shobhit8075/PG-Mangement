@@ -5,6 +5,7 @@ const Room = require("../models/Room");
 const Application = require("../models/Application");
 const Tenant = require("../models/Tenant");
 const RentLedger = require("../models/RentLedger");
+const Subscription = require("../models/Subscription");
 const OwnerNotification = require("../models/OwnerNotification");
 const { parseMultipartForm } = require("../utils/multipartUpload");
 const { sendGuestApplicationNotification } = require("../services/guestApplicationNotification");
@@ -115,18 +116,78 @@ const findOwnerRoom = async (ownerId, pgId, roomId) => {
   return Room.findOne({ ownerId, pgId, $or: or });
 };
 
-const createOwnerNotif = async (ownerId, title, message, route = "/") => {
+const createOwnerNotif = async (ownerId, title, message, route = "/", eventKey = "") => {
   try {
     await OwnerNotification.create({
       code: makeCode("ONF"),
       ownerId,
+      ...(eventKey ? { eventKey } : {}),
       title,
       message,
       route,
       unread: true,
     });
   } catch (err) {
+    if (err.code === 11000 && eventKey) return;
     console.error("[Owner Notification Error]", err.message);
+  }
+};
+
+const dayDifference = (date, today) => {
+  if (!date) return null;
+  const target = new Date(`${date}T00:00:00.000Z`).getTime();
+  const current = new Date(`${today}T00:00:00.000Z`).getTime();
+  if (!Number.isFinite(target) || !Number.isFinite(current)) return null;
+  return Math.round((target - current) / 86400000);
+};
+
+const syncOwnerReminders = async (ownerId) => {
+  const today = toIsoDate(new Date());
+  const [pendingRent, subscriptions] = await Promise.all([
+    RentLedger.find({ ownerId, status: "Pending" }).select("code tenantName amount dueDate"),
+    Subscription.find({ ownerId, status: { $in: ["Active", "Trial"] } })
+      .select("code planName renewalDate")
+      .sort({ renewalDate: 1 }),
+  ]);
+
+  for (const entry of pendingRent) {
+    const remaining = dayDifference(entry.dueDate, today);
+    if (remaining === null) continue;
+    if (remaining < 0) {
+      await createOwnerNotif(
+        ownerId,
+        "Rent overdue",
+        `${entry.tenantName} has an overdue rent payment of ₹${Number(entry.amount || 0).toLocaleString("en-IN")}.`,
+        "/ledger",
+        `rent:${entry.code || entry._id}:overdue:${entry.dueDate}`
+      );
+    } else if (remaining === 0 || remaining === 1) {
+      const dueText = remaining === 0 ? "today" : "tomorrow";
+      await createOwnerNotif(
+        ownerId,
+        "Rent due soon",
+        `${entry.tenantName}'s rent payment of ₹${Number(entry.amount || 0).toLocaleString("en-IN")} is due ${dueText}.`,
+        "/ledger",
+        `rent:${entry.code || entry._id}:due:${entry.dueDate}`
+      );
+    }
+  }
+
+  const expiringSubscription = subscriptions.find((item) => {
+    const remaining = dayDifference(item.renewalDate, today);
+    return remaining !== null && remaining >= 0 && remaining <= 7;
+  });
+  if (expiringSubscription) {
+    const remaining = dayDifference(expiringSubscription.renewalDate, today);
+    await createOwnerNotif(
+      ownerId,
+      "Plan ending soon",
+      remaining === 0
+        ? `${expiringSubscription.planName} ends today. Review your subscription plan.`
+        : `${expiringSubscription.planName} ends in ${remaining} day${remaining === 1 ? "" : "s"}. Review your subscription plan.`,
+      "/subscription",
+      `subscription:${expiringSubscription.code || expiringSubscription._id}:expiring:${expiringSubscription.renewalDate}`
+    );
   }
 };
 
@@ -219,18 +280,41 @@ const normalizeDateKey = (value) => {
   return Number.isNaN(parsed.getTime()) ? "" : toIsoDate(parsed);
 };
 
+const ledgerChargeKey = (entry) => [
+  String(entry.tenantName || "").trim().toLowerCase(),
+  String(entry.title || "").trim().toLowerCase(),
+  Number(entry.amount) || 0,
+  normalizeDateKey(entry.dueDate),
+].join("|");
+
+const getCollectedEntries = (entries) => {
+  const pendingKeys = new Set(
+    entries.filter((entry) => entry.status === "Pending").map(ledgerChargeKey)
+  );
+  const countedKeys = new Set();
+  return entries.filter((entry) => {
+    if (entry.status !== "Paid") return false;
+    const key = ledgerChargeKey(entry);
+    if (pendingKeys.has(key) || countedKeys.has(key)) return false;
+    countedKeys.add(key);
+    return true;
+  });
+};
+
 const buildCollectionChart = (paidEntries) => {
   const today = new Date();
   today.setUTCHours(0, 0, 0, 0);
 
-  // Day: last 7 days
+  // Today tab: daily collected payments for the most recent 7 days.
   const dayBuckets = [];
   for (let i = 6; i >= 0; i -= 1) {
-    const d = new Date(today);
-    d.setUTCDate(today.getUTCDate() - i);
-    const iso = toIsoDate(d);
-    const label = d.toLocaleDateString("en-IN", { weekday: "short", timeZone: "UTC" });
-    dayBuckets.push({ iso, label, amount: 0 });
+    const date = new Date(today);
+    date.setUTCDate(today.getUTCDate() - i);
+    dayBuckets.push({
+      iso: toIsoDate(date),
+      label: date.toLocaleDateString("en-IN", { weekday: "short", timeZone: "UTC" }),
+      amount: 0,
+    });
   }
   const dayMap = new Map(dayBuckets.map((b) => [b.iso, b]));
 
@@ -260,7 +344,7 @@ const buildCollectionChart = (paidEntries) => {
   const monthMap = new Map(monthBuckets.map((b) => [b.key, b]));
 
   for (const entry of paidEntries) {
-    const paidDate = normalizeDateKey(entry.paidDate || entry.dueDate);
+    const paidDate = normalizeDateKey(entry.paidDate);
     const amount = Number(entry.amount) || 0;
     if (!paidDate || amount <= 0) continue;
 
@@ -293,6 +377,8 @@ exports.getDashboardHome = asyncHandler(async (req, res) => {
   const ownerId = req.owner.id;
   const todayIso = toIsoDate(new Date());
 
+  await syncOwnerReminders(ownerId);
+
   const [pgs, rooms, pendingRequests, unreadNotifications, ledgerEntries, activeTenants] =
     await Promise.all([
       PgBuilding.find({ ownerId }).lean(),
@@ -315,21 +401,21 @@ exports.getDashboardHome = asyncHandler(async (req, res) => {
     if (occ < cap) availableRooms += 1;
   }
 
-  const paidEntries = [];
+  const paidEntries = getCollectedEntries(ledgerEntries);
   let todayCollected = 0;
   let todayToCollect = 0;
 
   for (const entry of ledgerEntries) {
     const amount = Number(entry.amount) || 0;
-    if (entry.status === "Paid") {
-      paidEntries.push(entry);
-      if (normalizeDateKey(entry.paidDate) === todayIso) {
-        todayCollected += amount;
-      }
-    } else if (entry.status === "Pending") {
+    if (entry.status === "Pending") {
       if (!entry.dueDate || entry.dueDate <= todayIso) {
         todayToCollect += amount;
       }
+    }
+  }
+  for (const entry of paidEntries) {
+    if (normalizeDateKey(entry.paidDate) === todayIso) {
+      todayCollected += Number(entry.amount) || 0;
     }
   }
 
@@ -355,6 +441,7 @@ exports.getDashboardHome = asyncHandler(async (req, res) => {
 });
 
 exports.getNotifications = asyncHandler(async (req, res) => {
+  await syncOwnerReminders(req.owner.id);
   const list = await OwnerNotification.find({ ownerId: req.owner.id })
     .sort({ createdAt: -1 })
     .limit(25);
@@ -535,8 +622,14 @@ const getOwnerForCatalog = async (ownerId) => {
   return owner;
 };
 
-const getCombinedRoomTypes = (owner) => [...ROOM_TYPES, ...(owner?.customRoomTypes || [])];
-const getCombinedFacilities = (owner) => [...FACILITIES, ...(owner?.customFacilities || [])];
+const getCombinedRoomTypes = (owner) => {
+  const hidden = new Set(owner?.hiddenRoomTypes || []);
+  return [...ROOM_TYPES.filter((type) => !hidden.has(type)), ...(owner?.customRoomTypes || [])];
+};
+const getCombinedFacilities = (owner) => {
+  const hidden = new Set(owner?.hiddenFacilityIds || []);
+  return [...FACILITIES.filter((facility) => !hidden.has(facility.id)), ...(owner?.customFacilities || [])];
+};
 
 exports.getRoomTypes = asyncHandler(async (req, res) => {
   const owner = await getOwnerForCatalog(req.owner.id);
@@ -565,9 +658,14 @@ exports.createRoomType = asyncHandler(async (req, res) => {
 
 exports.deleteRoomType = asyncHandler(async (req, res) => {
   const name = String(req.query?.name || "").trim();
+  if (!name) return res.status(400).json({ success: false, message: "Room type name is required" });
   const owner = await getOwnerForCatalog(req.owner.id);
   if (!owner) return res.status(404).json({ success: false, message: "Owner account not found" });
-  owner.customRoomTypes = (owner.customRoomTypes || []).filter((type) => type !== name);
+  if ((owner.customRoomTypes || []).includes(name)) {
+    owner.customRoomTypes = owner.customRoomTypes.filter((type) => type !== name);
+  } else if (ROOM_TYPES.includes(name)) {
+    owner.hiddenRoomTypes = [...new Set([...(owner.hiddenRoomTypes || []), name])];
+  }
   await owner.save();
   return res.status(200).json({ success: true, data: { roomTypes: getCombinedRoomTypes(owner), customRoomTypes: owner.customRoomTypes } });
 });
@@ -593,7 +691,12 @@ exports.createFacility = asyncHandler(async (req, res) => {
 exports.deleteFacility = asyncHandler(async (req, res) => {
   const owner = await getOwnerForCatalog(req.owner.id);
   if (!owner) return res.status(404).json({ success: false, message: "Owner account not found" });
-  owner.customFacilities = (owner.customFacilities || []).filter((facility) => facility.id !== req.params.id);
+  const id = String(req.params.id || "");
+  if ((owner.customFacilities || []).some((facility) => facility.id === id)) {
+    owner.customFacilities = owner.customFacilities.filter((facility) => facility.id !== id);
+  } else if (FACILITIES.some((facility) => facility.id === id)) {
+    owner.hiddenFacilityIds = [...new Set([...(owner.hiddenFacilityIds || []), id])];
+  }
   await owner.save();
   return res.status(200).json({ success: true, data: { facilities: getCombinedFacilities(owner), customFacilities: owner.customFacilities } });
 });
@@ -1008,7 +1111,8 @@ exports.submitPublicApplication = asyncHandler(async (req, res) => {
     pg.ownerId,
     "New tenant application",
     `${name} applied for ${pg.name}.`,
-    "/applications"
+    "/applications",
+    `application:${application.code}:created`
   );
 
   return res.status(201).json({
@@ -1431,6 +1535,16 @@ exports.createLedgerEntry = asyncHandler(async (req, res) => {
     notes: String(notes || "").trim(),
   });
 
+  if (isPaid) {
+    await createOwnerNotif(
+      ownerId,
+      "Rent received",
+      `₹${resolvedAmount.toLocaleString("en-IN")} rent received from ${resolvedName}.`,
+      "/ledger",
+      `rent:${entry.code}:paid:${entry.paidDate}`
+    );
+  }
+
   return res.status(201).json({
     success: true,
     message: isPaid ? "Payment recorded" : "Rent due added to ledger",
@@ -1516,6 +1630,14 @@ exports.markLedgerPaid = asyncHandler(async (req, res) => {
   entry.paidDate = req.body?.paidDate || toIsoDate(new Date());
   if (req.body?.notes !== undefined) entry.notes = String(req.body.notes).trim();
   await entry.save();
+
+  await createOwnerNotif(
+    ownerId,
+    "Rent received",
+    `₹${Number(entry.amount || 0).toLocaleString("en-IN")} rent received from ${entry.tenantName}.`,
+    "/ledger",
+    `rent:${entry.code}:paid:${entry.paidDate}`
+  );
 
   return res.status(200).json({
     success: true,

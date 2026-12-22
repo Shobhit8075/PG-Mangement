@@ -4,6 +4,7 @@ const ownerNotificationSchema = new mongoose.Schema(
   {
     code: { type: String, unique: true },
     ownerId: { type: String, required: true, index: true },
+    eventKey: { type: String, default: undefined, unique: true, sparse: true },
     title: { type: String, required: true },
     message: { type: String, required: true },
     route: { type: String, default: "/" },

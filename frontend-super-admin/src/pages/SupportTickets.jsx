@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Check, LifeBuoy, MessageSquare, Search, Send } from 'lucide-react';
+import { CheckCheck, LifeBuoy, MessageSquare, Search, Send } from 'lucide-react';
 import { superAdminApi } from '../services/api';
+import { useAdmin } from '../context/adminStore';
 
 const FILTERS = ['All', 'Open', 'In Progress', 'Resolved', 'Closed'];
 const STATUS_STYLES = {
@@ -10,7 +11,16 @@ const STATUS_STYLES = {
   Closed: 'bg-slate-100 text-slate-600',
 };
 
+const formatMessageTime = (value) => new Date(value).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+const formatMessageDate = (value) => {
+  const date = new Date(value);
+  return date.toDateString() === new Date().toDateString()
+    ? 'Today'
+    : date.toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' });
+};
+
 const SupportTickets = () => {
+  const { notifications, markNotificationRead } = useAdmin();
   const [tickets, setTickets] = useState([]);
   const [selectedId, setSelectedId] = useState('');
   const [filter, setFilter] = useState('All');
@@ -37,6 +47,45 @@ const SupportTickets = () => {
 
   useEffect(() => { loadTickets(); }, [loadTickets]);
 
+  useEffect(() => {
+    let active = true;
+    const refreshTickets = async () => {
+      try {
+        const response = await superAdminApi.getSupportTickets();
+        if (!active) return;
+        let latestTickets = response.data?.data || [];
+        const activeTicket = latestTickets.find((ticket) => ticket.id === selectedId);
+        if (activeTicket?.unreadForAdmin) {
+          const readResponse = await superAdminApi.markSupportTicketRead(activeTicket.id);
+          const readTicket = readResponse.data?.data;
+          if (readTicket) latestTickets = latestTickets.map((ticket) => ticket.id === readTicket.id ? readTicket : ticket);
+        }
+        setTickets((current) => {
+          const previousById = new Map(current.map((ticket) => [ticket.id, ticket]));
+          return latestTickets.map((ticket) => {
+            const previous = previousById.get(ticket.id);
+            return previous && new Date(previous.updatedAt) > new Date(ticket.updatedAt) ? previous : ticket;
+          });
+        });
+      } catch {
+        // Keep the open ticket visible while the API is temporarily unavailable.
+      }
+    };
+    window.addEventListener('focus', refreshTickets);
+    const timer = window.setInterval(refreshTickets, 3000);
+    return () => {
+      active = false;
+      window.removeEventListener('focus', refreshTickets);
+      window.clearInterval(timer);
+    };
+  }, [selectedId]);
+
+  useEffect(() => {
+    (notifications || [])
+      .filter((notification) => notification.unread && notification.route === '/support-tickets')
+      .forEach((notification) => markNotificationRead(notification.id));
+  }, [notifications, markNotificationRead]);
+
   const visibleTickets = useMemo(() => {
     const query = search.trim().toLowerCase();
     return tickets.filter((ticket) => {
@@ -47,6 +96,16 @@ const SupportTickets = () => {
   }, [tickets, filter, search]);
 
   const selected = tickets.find((ticket) => ticket.id === selectedId) || null;
+
+  useEffect(() => {
+    if (!selectedId) return;
+    superAdminApi.markSupportTicketRead(selectedId)
+      .then((response) => {
+        const updated = response.data?.data;
+        if (updated) setTickets((current) => current.map((ticket) => ticket.id === updated.id ? updated : ticket));
+      })
+      .catch(() => {});
+  }, [selectedId]);
 
   const updateTicket = async (payload) => {
     if (!selected) return;
@@ -95,7 +154,7 @@ const SupportTickets = () => {
             <div className="max-h-[620px] divide-y divide-slate-100 overflow-y-auto">
               {visibleTickets.map((ticket) => (
                 <button key={ticket.id} type="button" onClick={() => setSelectedId(ticket.id)} className={`w-full p-4 text-left transition ${selectedId === ticket.id ? 'bg-indigo-50/70' : 'hover:bg-slate-50'}`}>
-                  <div className="flex items-start justify-between gap-2"><p className="truncate text-xs font-bold text-slate-900">{ticket.subject}</p><span className={`shrink-0 rounded-full px-2 py-1 text-[9px] font-bold ${STATUS_STYLES[ticket.status] || STATUS_STYLES.Open}`}>{ticket.status}</span></div>
+                  <div className="flex items-start justify-between gap-2"><p className="truncate text-xs font-bold text-slate-900">{ticket.subject}</p><span className="flex shrink-0 items-center gap-1.5"><span className={`rounded-full px-2 py-1 text-[9px] font-bold ${STATUS_STYLES[ticket.status] || STATUS_STYLES.Open}`}>{ticket.status}</span>{ticket.unreadForAdmin && <span className="rounded-full bg-indigo-600 px-2 py-1 text-[9px] font-bold text-white">New reply</span>}</span></div>
                   <p className="mt-1 text-[10px] font-medium text-slate-600">{ticket.ownerName} · {ticket.code}</p>
                   <p className="mt-1 line-clamp-1 text-[10px] text-slate-400">{ticket.category} · {new Date(ticket.updatedAt || ticket.createdAt).toLocaleDateString()}</p>
                 </button>
@@ -111,14 +170,33 @@ const SupportTickets = () => {
                 <div className="min-w-0"><p className="text-[10px] font-semibold text-indigo-600">{selected.code} · {selected.category}</p><h2 className="mt-1 text-base font-bold text-slate-900">{selected.subject}</h2><p className="mt-1 text-xs text-slate-500">{selected.ownerName}{selected.ownerEmail ? ` · ${selected.ownerEmail}` : ''}</p></div>
                 <label className="flex items-center gap-2 text-xs text-slate-500">Status<select value={selected.status} disabled={saving} onChange={(event) => updateTicket({ status: event.target.value })} className="h-9 rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-700 outline-none focus:border-indigo-400">{FILTERS.slice(1).map((status) => <option key={status}>{status}</option>)}</select></label>
               </header>
-              <div className="flex-1 space-y-3 overflow-y-auto p-4 sm:p-5">
-                <div className="rounded-xl bg-slate-50 p-3.5"><p className="text-[10px] font-bold text-slate-600">Original request</p><p className="mt-1.5 whitespace-pre-wrap text-xs leading-relaxed text-slate-700">{selected.description}</p></div>
-                {(selected.messages || []).slice(1).map((message) => <div key={message._id || `${message.authorRole}-${message.createdAt}`} className={`rounded-xl p-3.5 ${message.authorRole === 'Super Admin' ? 'ml-5 bg-indigo-50' : 'mr-5 bg-slate-50'}`}><div className="flex items-center justify-between gap-2"><p className="text-[10px] font-bold text-slate-700">{message.authorName} · {message.authorRole}</p><p className="text-[9px] text-slate-400">{message.createdAt ? new Date(message.createdAt).toLocaleString() : ''}</p></div><p className="mt-1.5 whitespace-pre-wrap text-xs leading-relaxed text-slate-700">{message.message}</p></div>)}
+              <div className="flex-1 space-y-3 overflow-y-auto bg-slate-50/70 p-4 sm:p-5">
+                <div className="flex justify-center"><span className="rounded-full border border-slate-200 bg-white px-3 py-1 text-[10px] font-semibold text-slate-500 shadow-sm">{formatMessageDate(selected.createdAt)}</span></div>
+                <div className="flex justify-start">
+                  <div className="max-w-[88%] rounded-2xl rounded-tl-sm border border-slate-200 bg-white px-3.5 py-2.5 text-slate-800 shadow-sm shadow-slate-200/40">
+                    <p className="mb-1 text-[9px] font-bold text-indigo-600">{selected.ownerName} · Owner</p>
+                    <p className="whitespace-pre-wrap text-[13px] leading-relaxed">{selected.description}</p>
+                    <p className="mt-1 text-right text-[9px] text-slate-400">{formatMessageTime(selected.createdAt)}</p>
+                  </div>
+                </div>
+                {(selected.messages || []).slice(1).map((message) => (
+                  <div key={message._id || `${message.authorRole}-${message.createdAt}`} className={`flex ${message.authorRole === 'Super Admin' ? 'justify-end' : 'justify-start'}`}>
+                    <div className={`max-w-[88%] rounded-2xl px-3.5 py-2.5 shadow-sm ${message.authorRole === 'Super Admin' ? 'rounded-tr-sm bg-indigo-600 text-white shadow-indigo-200/50' : 'rounded-tl-sm border border-slate-200 bg-white text-slate-800 shadow-slate-200/40'}`}>
+                      <p className={`mb-1 text-[9px] font-bold ${message.authorRole === 'Super Admin' ? 'text-indigo-100' : 'text-indigo-600'}`}>{message.authorName} · {message.authorRole}</p>
+                      <p className="whitespace-pre-wrap text-[13px] leading-relaxed">{message.message}</p>
+                      <div className={`mt-1 flex items-center justify-end gap-1.5 text-[9px] ${message.authorRole === 'Super Admin' ? 'text-indigo-100' : 'text-slate-400'}`}><span>{formatMessageTime(message.createdAt)}</span>{message.authorRole === 'Super Admin' && <CheckCheck className="h-3 w-3" />}</div>
+                    </div>
+                  </div>
+                ))}
               </div>
-              <form onSubmit={(event) => { event.preventDefault(); if (reply.trim()) updateTicket({ message: reply }); }} className="flex gap-2 border-t border-slate-100 p-3 sm:p-4">
-                <input value={reply} onChange={(event) => setReply(event.target.value)} placeholder="Reply to the owner..." className="h-10 min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs outline-none focus:border-indigo-400" />
-                <button type="submit" disabled={saving || !reply.trim()} className="inline-flex h-10 items-center gap-2 rounded-xl bg-indigo-600 px-3 text-xs font-semibold text-white disabled:opacity-50"><Send className="h-3.5 w-3.5" /><span className="hidden sm:inline">Send reply</span></button>
-              </form>
+              {selected.status === 'Closed' ? (
+                <div className="border-t border-slate-100 bg-slate-50 p-4 text-center text-xs font-medium text-slate-500">This ticket is closed. The owner will need to raise a new ticket.</div>
+              ) : (
+                <form onSubmit={(event) => { event.preventDefault(); if (reply.trim()) updateTicket({ message: reply }); }} className="flex gap-2 border-t border-slate-100 p-3 sm:p-4">
+                  <input value={reply} onChange={(event) => setReply(event.target.value)} placeholder="Reply to the owner..." className="h-10 min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs outline-none focus:border-indigo-400" />
+                  <button type="submit" disabled={saving || !reply.trim()} className="inline-flex h-10 items-center gap-2 rounded-xl bg-indigo-600 px-3 text-xs font-semibold text-white disabled:opacity-50"><Send className="h-3.5 w-3.5" /><span className="hidden sm:inline">Send reply</span></button>
+                </form>
+              )}
             </>
           ) : (
             <div className="flex flex-1 flex-col items-center justify-center p-8 text-center"><span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-500"><MessageSquare className="h-5 w-5" /></span><h2 className="mt-3 text-sm font-bold text-slate-800">Select a support ticket</h2><p className="mt-1 max-w-xs text-xs text-slate-500">Owner messages and resolution history will appear here.</p></div>

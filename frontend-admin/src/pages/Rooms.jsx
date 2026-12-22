@@ -340,9 +340,7 @@ const Rooms = () => {
       {catalogOpen && (
         <RoomCatalogModal
           roomTypes={roomTypes}
-          customRoomTypes={customRoomTypes}
           facilities={facilities}
-          customFacilities={customFacilities}
           onCatalogChange={(data) => {
             if (Array.isArray(data.roomTypes)) setRoomTypes(data.roomTypes);
             if (Array.isArray(data.customRoomTypes)) setCustomRoomTypes(data.customRoomTypes);

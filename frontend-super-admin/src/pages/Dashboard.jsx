@@ -97,7 +97,7 @@ const Dashboard = () => {
         <StatCard
           title="Total PG Owners"
           value={stats.totalOwners}
-          change={`${stats.activeOwners} verified & active`}
+          change={`${stats.activeOwners} active`}
           icon={Users}
           color="bg-blue-50 text-blue-600"
           onClick={() => navigate("/owners")}
@@ -202,7 +202,7 @@ const Dashboard = () => {
             <div>
               <h2 className="font-bold text-slate-900">Pending Approvals</h2>
               <p className="mt-0.5 text-xs text-slate-500">
-                Owner KYC reviews requiring action
+                Owner accounts requiring review
               </p>
             </div>
             <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700">
@@ -217,7 +217,7 @@ const Dashboard = () => {
                 All caught up!
               </p>
               <p className="text-xs text-slate-500">
-                No pending owner verifications.
+                No pending owner accounts.
               </p>
             </div>
           ) : (

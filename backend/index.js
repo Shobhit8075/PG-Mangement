@@ -8,6 +8,7 @@ const superAdminRoutes = require("./routes/superAdminRoutes");
 const ownerRoutes = require("./routes/ownerRoutes");
 const publicApplicationRoutes = require("./routes/publicApplicationRoutes");
 const { seedIfEmpty } = require("./services/seedSuperAdmin");
+const supportTicketController = require("./controllers/supportTicketController");
 
 dotenv.config();
 
@@ -40,6 +41,15 @@ const startServer = async () => {
   }
 
   const port = process.env.PORT || 3000;
+  supportTicketController.closeExpiredResolvedTickets().catch((err) => {
+    console.error("Failed to close expired support tickets:", err.message);
+  });
+  const ticketCloseTimer = setInterval(() => {
+    supportTicketController.closeExpiredResolvedTickets().catch((err) => {
+      console.error("Failed to close expired support tickets:", err.message);
+    });
+  }, 60 * 60 * 1000);
+  ticketCloseTimer.unref?.();
   app.listen(port, () => {
     console.log("Server is running on the port", port);
   });

@@ -1,7 +1,6 @@
 const STATUS_STYLES = {
   Active: "bg-emerald-50 text-emerald-700 ring-emerald-600/20",
   Approved: "bg-emerald-50 text-emerald-700 ring-emerald-600/20",
-  Verified: "bg-emerald-50 text-emerald-700 ring-emerald-600/20",
   Paid: "bg-emerald-50 text-emerald-700 ring-emerald-600/20",
   Trial: "bg-indigo-50 text-indigo-700 ring-indigo-600/20",
   Pending: "bg-amber-50 text-amber-700 ring-amber-600/20",

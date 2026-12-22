@@ -540,7 +540,6 @@ exports.createOwner = asyncHandler(async (req, res) => {
     planId: "",
     planName: "",
     monthlySpend: 0,
-    kycStatus: status === "Active" ? "Verified" : "Pending",
     status: status || "Pending",
     gstin: gstin || "",
     notes: notes || "",
@@ -608,7 +607,7 @@ exports.createOwner = asyncHandler(async (req, res) => {
   const notificationWarning =
     owner.status === "Pending"
       ? await createAdminNotification({
-          title: "Owner awaiting verification",
+          title: "Owner account awaiting review",
           message: `${owner.name} is awaiting review.`,
           route: "/owners",
         })
@@ -657,10 +656,6 @@ exports.updateOwner = asyncHandler(async (req, res) => {
     updates.phone = phoneValue;
     updates.phoneNormalized = normalizedPhone || null;
   }
-  if (updates.status === "Active" && !updates.kycStatus) {
-    updates.kycStatus = "Verified";
-  }
-
   Object.assign(owner, updates);
   await owner.save();
 

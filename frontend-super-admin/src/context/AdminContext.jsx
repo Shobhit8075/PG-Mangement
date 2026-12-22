@@ -361,7 +361,6 @@ export const AdminProvider = ({ children }) => {
         planId: "",
         planName: "",
         monthlySpend: 0,
-        kycStatus: data.status === "Active" ? "Verified" : "Pending",
         status: data.status || "Pending",
         joinedAt: new Date().toISOString().slice(0, 10),
         gstin: data.gstin || "",
@@ -471,15 +470,9 @@ export const AdminProvider = ({ children }) => {
 
   const setOwnerStatus = useCallback(
     async (id, status) => {
-      const kycStatus =
-        status === "Active" ? "Verified" : status === "Pending" ? "Pending" : undefined;
-
       try {
         if (apiConnected) {
-          const res = await superAdminApi.updateOwner(id, {
-            status,
-            ...(kycStatus ? { kycStatus } : {}),
-          });
+          const res = await superAdminApi.updateOwner(id, { status });
           if (res.data?.data) {
             setOwners((prev) =>
               prev.map((o) => (o.id === id ? res.data.data : o))
@@ -499,7 +492,6 @@ export const AdminProvider = ({ children }) => {
               ? {
                   ...o,
                   status,
-                  kycStatus: kycStatus || o.kycStatus,
                 }
             : o
         )

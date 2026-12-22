@@ -12,9 +12,12 @@ import {
 import { useAdmin } from "../context/adminStore";
 
 const Sidebar = () => {
-  const { owners, pgs, settings, apiConnected } = useAdmin();
+  const { owners, pgs, settings, apiConnected, notifications } = useAdmin();
 
   const pendingOwners = owners.filter((o) => o.status === "Pending").length;
+  const unreadSupportCount = (notifications || []).filter(
+    (notification) => notification.unread && notification.route === "/support-tickets"
+  ).length;
 
   const navGroups = [
     {
@@ -30,7 +33,7 @@ const Sidebar = () => {
           icon: Users,
           badge: pendingOwners || null,
         },
-        { name: "Support Tickets", path: "/support-tickets", icon: LifeBuoy },
+        { name: "Support Tickets", path: "/support-tickets", icon: LifeBuoy, badge: unreadSupportCount || null },
       ],
     },
     {

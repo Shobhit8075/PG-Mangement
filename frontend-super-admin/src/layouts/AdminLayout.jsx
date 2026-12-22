@@ -8,7 +8,7 @@ import { useAdmin } from "../context/adminStore";
 
 const PAGE_DESCRIPTIONS = {
   "/": "Real-time overview of PG owners, buildings, and platform revenue.",
-  "/owners": "Verify KYC, manage subscriptions, and oversee PG owner accounts.",
+  "/owners": "Manage subscriptions and oversee PG owner accounts.",
   "/subscriptions": "Track active owner plans, renewals, trials, and expirations.",
   "/payments": "Monitor subscription collections, platform commissions, and GST invoices.",
   "/reports": "Analyze city growth, occupancy trends, and export financial reports.",

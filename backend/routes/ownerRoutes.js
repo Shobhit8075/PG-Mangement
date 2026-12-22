@@ -26,6 +26,8 @@ router.get("/support/contact", supportCtrl.getContact);
 router.get("/support/tickets", supportCtrl.getOwnerTickets);
 router.post("/support/tickets", supportCtrl.createTicket);
 router.post("/support/tickets/:id/replies", supportCtrl.replyOwnerTicket);
+router.post("/support/tickets/:id/reopen", supportCtrl.reopenOwnerTicket);
+router.patch("/support/tickets/:id/read", supportCtrl.markOwnerTicketRead);
 
 // PG Buildings
 router.get("/pgs", ownerCtrl.getPGs);

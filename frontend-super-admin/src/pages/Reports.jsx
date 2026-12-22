@@ -199,11 +199,11 @@ const Reports = () => {
 
         <div className="rounded-2xl border border-slate-200 bg-white p-4">
           <div className="flex items-center justify-between text-xs font-medium text-slate-500">
-            <span>Verified Owners</span>
+            <span>Active Owners</span>
             <Users size={15} className="text-blue-600" />
           </div>
           <p className="mt-2 text-2xl font-bold text-slate-900">
-            {owners.filter((o) => o.kycStatus === "Verified").length}/
+            {owners.filter((o) => o.status === "Active").length}/
             {owners.length}
           </p>
         </div>

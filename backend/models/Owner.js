@@ -14,11 +14,6 @@ const ownerSchema = new mongoose.Schema(
     planId: { type: String, default: "" },
     planName: { type: String, default: "" },
     monthlySpend: { type: Number, default: 0 },
-    kycStatus: {
-      type: String,
-      enum: ["Verified", "Pending", "Rejected"],
-      default: "Pending",
-    },
     status: {
       type: String,
       enum: ["Active", "Pending", "Suspended"],
@@ -28,10 +23,12 @@ const ownerSchema = new mongoose.Schema(
     gstin: { type: String, default: "" },
     notes: { type: String, default: "" },
     customRoomTypes: { type: [String], default: [] },
+    hiddenRoomTypes: { type: [String], default: [] },
     customFacilities: {
       type: [{ _id: false, id: { type: String, required: true }, name: { type: String, required: true } }],
       default: [],
     },
+    hiddenFacilityIds: { type: [String], default: [] },
   },
   { timestamps: true }
 );

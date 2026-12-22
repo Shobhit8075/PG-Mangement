@@ -26,6 +26,8 @@ const supportTicketSchema = new mongoose.Schema(
     },
     messages: { type: [messageSchema], default: [] },
     resolvedAt: { type: Date, default: null },
+    adminReadAt: { type: Date, default: null },
+    ownerReadAt: { type: Date, default: null },
   },
   { timestamps: true }
 );

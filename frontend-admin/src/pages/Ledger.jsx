@@ -16,6 +16,11 @@ import Skeleton from '../components/Skeleton';
 const formatCurrency = (val) => `₹${Number(val || 0).toLocaleString('en-IN')}`;
 
 const PAYMENT_METHODS = ['UPI', 'Cash', 'Bank Transfer', 'Card'];
+const getLocalDateValue = () => {
+  const date = new Date();
+  date.setMinutes(date.getMinutes() - date.getTimezoneOffset());
+  return date.toISOString().slice(0, 10);
+};
 
 const Ledger = () => {
   const { t } = useLanguage();
@@ -41,16 +46,17 @@ const Ledger = () => {
   const [collectNotes, setCollectNotes] = useState('');
 
   const [addOpen, setAddOpen] = useState(false);
-  const [entryForm, setEntryForm] = useState({
+  const [entryForm, setEntryForm] = useState(() => ({
     pgId: '',
     tenantId: '',
     tenantName: '',
     roomNumber: '',
     title: 'Monthly Rent',
     amount: '',
+    dueDate: getLocalDateValue(),
     status: 'Pending',
     paymentMethod: 'UPI',
-  });
+  }));
 
   const loadLedger = useCallback(async (st = statusFilter, q = search) => {
     setLoading(true);
@@ -218,6 +224,7 @@ const Ledger = () => {
         roomNumber: '',
         title: 'Monthly Rent',
         amount: '',
+        dueDate: getLocalDateValue(),
         status: 'Pending',
         paymentMethod: 'UPI',
       });
@@ -554,6 +561,18 @@ const Ledger = () => {
                   value={entryForm.roomNumber}
                   onChange={(e) => setEntryForm({ ...entryForm, roomNumber: e.target.value })}
                   className="h-10 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs outline-none focus:border-indigo-500"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="rent-due-date" className="mb-1 block text-xs font-semibold text-slate-700">{t('Due Date')} *</label>
+                <input
+                  id="rent-due-date"
+                  type="date"
+                  required
+                  value={entryForm.dueDate}
+                  onChange={(e) => setEntryForm({ ...entryForm, dueDate: e.target.value })}
+                  className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm text-slate-700 outline-none focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-100"
                 />
               </div>
 

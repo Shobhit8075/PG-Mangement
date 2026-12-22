@@ -16,7 +16,6 @@ const platformSettingsSchema = new mongoose.Schema(
     currency: { type: String, default: "INR (₹)" },
     razorpayEnabled: { type: Boolean, default: true },
     upiAutoPayEnabled: { type: Boolean, default: true },
-    autoApproveVerifiedOwners: { type: Boolean, default: false },
     maintenanceMode: { type: Boolean, default: false },
     emailAlerts: { type: Boolean, default: true },
     smsAlerts: { type: Boolean, default: true },

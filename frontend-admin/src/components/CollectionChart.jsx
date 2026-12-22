@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useLanguage } from '../context/languageStore';
 
 const TABS = [
-  { key: 'day', label: 'Day' },
+  { key: 'day', label: 'Today' },
   { key: 'week', label: 'Week' },
   { key: 'month', label: 'Month' },
 ];
@@ -23,7 +23,8 @@ const CollectionChart = ({ chart = { day: [], week: [], month: [] } }) => {
   const [activeIdx, setActiveIdx] = useState(null);
 
   const items = chart[range] || [];
-  const total = items.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+  const rangeLabel = TABS.find((tab) => tab.key === range)?.label || 'Today';
+  const total = Number(items[items.length - 1]?.amount) || 0;
   const maxVal = Math.max(...items.map((item) => Number(item.amount) || 0), 1);
 
   const handleTabChange = (key) => {
@@ -35,9 +36,9 @@ const CollectionChart = ({ chart = { day: [], week: [], month: [] } }) => {
     <section className="rounded-2xl border border-slate-200 bg-white p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="text-base font-bold text-slate-900">{t('Fee Collection')}</h3>
+          <h3 className="text-base font-bold text-slate-900">{t('Payment Collection')}</h3>
           <p className="text-xs text-slate-500">
-            {t('Total')} ({t(range)}):{' '}
+            {t('Collected')} ({t(rangeLabel)}):{' '}
             <span className="font-semibold text-indigo-600">{formatCurrency(total)}</span>
           </p>
         </div>

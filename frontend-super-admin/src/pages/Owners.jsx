@@ -394,7 +394,7 @@ const Owners = () => {
   const handleExport = () => {
     exportToCSV(
       "stayease-owners.csv",
-      ["ID", "Name", "Email", "Phone", "Address", "PGs", "Plan", "Monthly Spend", "KYC", "Status", "Joined"],
+      ["ID", "Name", "Email", "Phone", "Address", "PGs", "Plan", "Monthly Spend", "Status", "Joined"],
       filteredOwners.map((o) => [
         o.id,
         o.name,
@@ -404,7 +404,6 @@ const Owners = () => {
         o.pgCount,
         o.planName || "No plan assigned",
         o.monthlySpend,
-        o.kycStatus,
         o.status,
         o.joinedAt,
       ])
@@ -464,7 +463,6 @@ const Owners = () => {
                 </h1>
                 <div className="mt-2 flex flex-wrap gap-2">
                   <StatusBadge status={selectedOwner.status} />
-                  <StatusBadge status={selectedOwner.kycStatus} />
                 </div>
               </div>
             </div>
@@ -1082,7 +1080,7 @@ const Owners = () => {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         {[
           ["Total Owners", counts.total, "text-slate-900"],
-          ["Active & Verified", counts.active, "text-emerald-600"],
+          ["Active Owners", counts.active, "text-emerald-600"],
           ["Suspended", counts.suspended, "text-rose-600"],
         ].map(([label, val, color]) => (
           <div

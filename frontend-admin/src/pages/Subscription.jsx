@@ -32,7 +32,6 @@ const Subscription = () => {
   const { admin } = useAuth();
   const [subscription, setSubscription] = useState(null);
   const [availablePlans, setAvailablePlans] = useState([]);
-  const [quotas, setQuotas] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [checkoutNotice, setCheckoutNotice] = useState('');
@@ -45,7 +44,6 @@ const Subscription = () => {
         if (!active) return;
         setSubscription(data.currentSubscription || null);
         setAvailablePlans(data.availablePlans);
-        setQuotas(data.quotas || null);
       })
       .catch((err) => {
         if (!active) return;
@@ -155,30 +153,6 @@ const Subscription = () => {
           </div>
         )}
       </section>
-      {!loading && (!error || Boolean(subscription)) && (
-        <section className="rounded-2xl border border-slate-200 bg-white p-4">
-          <h2 className="text-sm font-bold text-slate-900">{t('Message & Receipt Quotas')}</h2>
-          <p className="mt-1 text-[11px] text-slate-500">
-            {t('Quota tracking status for this account')}
-          </p>
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            {[
-              ['SMS Receipts', quotas?.sms],
-              ['WhatsApp Receipts', quotas?.whatsapp],
-            ].map(([label, quota]) => (
-              <div key={label} className="rounded-xl border border-slate-100 bg-slate-50 p-3">
-                <p className="text-xs font-semibold text-slate-800">{t(label)}</p>
-                <p className="mt-1 text-[11px] text-slate-500">
-                  {quota?.configured
-                    ? `${quota.available ?? '—'} ${t('available')}`
-                    : t(quota?.status || 'Not configured')}
-                </p>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-
       {!loading && (!error || Boolean(subscription)) && (
         <section className="rounded-2xl border border-slate-200 bg-white p-4">
           <h2 className="text-sm font-bold text-slate-900">

@@ -48,6 +48,7 @@ router.patch("/notifications/:id/read", ctrl.markNotificationRead);
 
 // Owner support tickets
 router.get("/support-tickets", supportCtrl.getAllTickets);
+router.patch("/support-tickets/:id/read", supportCtrl.markAdminTicketRead);
 router.patch("/support-tickets/:id", supportCtrl.updateTicket);
 
 // Settings & Demo Reset

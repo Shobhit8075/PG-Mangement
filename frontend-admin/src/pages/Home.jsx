@@ -80,7 +80,7 @@ const Home = () => {
       to: '/ledger',
     },
     {
-      label: t('Pending Requests'),
+      label: t('Pending Form Requests'),
       value: summary.pendingRequests,
       icon: FileText,
       tone: 'bg-rose-50 text-rose-600',
