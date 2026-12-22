@@ -32,13 +32,24 @@ const findOwnerById = async (id, extraSelect = "") => {
   return owner;
 };
 
-const getAvailableTemplates = (templates, subscriptions) => {
-  const redeemedTemplateIds = new Set(
-    subscriptions.map((subscription) => subscription.templateId || subscription.planId)
-  );
-  return templates.filter((template) => {
+const getAvailableTemplates = (templates, subscriptions, redeemedFreePlanIds = []) => {
+  const redeemedTemplateIds = new Set([
+    ...subscriptions.map((subscription) => subscription.templateId || subscription.planId),
+    ...redeemedFreePlanIds,
+  ]);
+  return templates
+    .filter((template) => {
+      const templateId = template.code || String(template._id);
+      const isFree = Number(template.amount) <= 0 || template.cycle === "Free Trial";
+      return template.active || (isFree && redeemedTemplateIds.has(templateId));
+    })
+    .map((template) => {
     const templateId = template.code || String(template._id);
-    return Number(template.amount) > 0 || !redeemedTemplateIds.has(templateId);
+    const isFree = Number(template.amount) <= 0 || template.cycle === "Free Trial";
+    return {
+      ...template.toJSON(),
+      redeemed: isFree && redeemedTemplateIds.has(templateId),
+    };
   });
 };
 
@@ -51,7 +62,7 @@ const enrichOwnerProfile = async (ownerDoc) => {
       createdAt: -1,
     }),
     PgBuilding.countDocuments({ ownerId }),
-    SubscriptionTemplate.find({ active: true }).sort({ createdAt: -1 }),
+      SubscriptionTemplate.find().sort({ createdAt: -1 }),
   ]);
 
   const today = new Date().toISOString().slice(0, 10);
@@ -61,14 +72,18 @@ const enrichOwnerProfile = async (ownerDoc) => {
         ["Active", "Trial"].includes(subscription.status) &&
         subscription.renewalDate >= today
     ) || null;
-  const availableTemplates = getAvailableTemplates(availablePlans, subs);
+  const availableTemplates = getAvailableTemplates(
+    availablePlans,
+    subs,
+    ownerDoc.redeemedFreePlanIds || []
+  );
 
   const profile = ownerDoc.toJSON();
   profile.pgCount = pgCount;
   profile.subscription = currentSubscription
     ? currentSubscription.toJSON()
     : null;
-  profile.availablePlans = availableTemplates.map((plan) => plan.toJSON());
+  profile.availablePlans = availableTemplates;
   return profile;
 };
 
@@ -86,7 +101,7 @@ exports.getSubscription = asyncHandler(async (req, res) => {
     Subscription.find({
       ownerId: { $in: [...new Set(ownerIds)] },
     }).sort({ startDate: -1, createdAt: -1 }),
-    SubscriptionTemplate.find({ active: true }).sort({ createdAt: -1 }),
+    SubscriptionTemplate.find().sort({ createdAt: -1 }),
   ]);
   const today = new Date().toISOString().slice(0, 10);
   const current =
@@ -95,7 +110,11 @@ exports.getSubscription = asyncHandler(async (req, res) => {
         ["Active", "Trial"].includes(subscription.status) &&
         subscription.renewalDate >= today
     ) || null;
-  const remainingTemplates = getAvailableTemplates(availablePlans, subscriptions);
+  const remainingTemplates = getAvailableTemplates(
+    availablePlans,
+    subscriptions,
+    owner.redeemedFreePlanIds || []
+  );
   const remainingDays = current
     ? Math.max(
         0,
@@ -113,12 +132,103 @@ exports.getSubscription = asyncHandler(async (req, res) => {
       currentSubscription: current
         ? { ...current.toJSON(), remainingDays }
         : null,
-      availablePlans: remainingTemplates.map((plan) => plan.toJSON()),
+      availablePlans: remainingTemplates,
       quotas: {
         sms: { configured: false, status: "Not configured" },
         whatsapp: { configured: false, status: "Not configured" },
       },
     },
+  });
+});
+
+exports.redeemFreePlan = asyncHandler(async (req, res) => {
+  const owner = await findOwnerById(req.owner.id);
+  if (!owner) {
+    return res.status(404).json({ success: false, message: "Owner account not found" });
+  }
+
+  const templateId = String(req.body?.templateId || "").trim();
+  if (!templateId) {
+    return res.status(400).json({ success: false, message: "Select a free plan" });
+  }
+  const templateOr = [{ code: templateId }];
+  if (mongoose.Types.ObjectId.isValid(templateId)) templateOr.push({ _id: templateId });
+  const template = await SubscriptionTemplate.findOne({ active: true, $or: templateOr });
+  if (!template) {
+    return res.status(404).json({ success: false, message: "This plan is no longer available" });
+  }
+  if (Number(template.amount) > 0 && template.cycle !== "Free Trial") {
+    return res.status(400).json({ success: false, message: "Only free plans can be redeemed here" });
+  }
+
+  const ownerId = owner.code || String(owner._id);
+  const ownerIds = [...new Set([ownerId, String(owner._id)])];
+  const redeemedBefore = (owner.redeemedFreePlanIds || []).includes(templateId) ||
+    await Subscription.exists({
+      ownerId: { $in: ownerIds },
+      $or: [{ templateId }, { planId: templateId }],
+    });
+  if (redeemedBefore) {
+    return res.status(409).json({ success: false, message: "This free plan has already been redeemed" });
+  }
+
+  const today = new Date().toISOString().slice(0, 10);
+  const activeSubscription = await Subscription.exists({
+    ownerId: { $in: ownerIds },
+    $or: [
+      { status: "Pending" },
+      { status: { $in: ["Active", "Trial"] }, renewalDate: { $gte: today } },
+    ],
+  });
+  if (activeSubscription) {
+    return res.status(409).json({ success: false, message: "An active subscription already exists" });
+  }
+
+  const claimedOwner = await Owner.findOneAndUpdate(
+    { _id: owner._id, redeemedFreePlanIds: { $ne: templateId } },
+    { $addToSet: { redeemedFreePlanIds: templateId } },
+    { new: true }
+  );
+  if (!claimedOwner) {
+    return res.status(409).json({ success: false, message: "This free plan has already been redeemed" });
+  }
+
+  const start = new Date();
+  const renewal = new Date(start);
+  renewal.setDate(renewal.getDate() + Number(template.durationDays));
+  let subscription;
+  try {
+    subscription = await Subscription.create({
+      code: `SUB-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      ownerId,
+      ownerName: owner.name,
+      ownerEmail: owner.email,
+      planId: templateId,
+      templateId,
+      planName: template.name,
+      cycle: template.cycle,
+      durationDays: Number(template.durationDays),
+      amount: 0,
+      paymentMode: "Free",
+      status: template.cycle === "Free Trial" ? "Trial" : "Active",
+      startDate: start.toISOString().slice(0, 10),
+      renewalDate: renewal.toISOString().slice(0, 10),
+      autoRenew: false,
+    });
+    owner.planId = templateId;
+    owner.planName = template.name;
+    owner.monthlySpend = 0;
+    await owner.save();
+  } catch (error) {
+    if (subscription) await subscription.deleteOne().catch(() => {});
+    await Owner.updateOne({ _id: owner._id }, { $pull: { redeemedFreePlanIds: templateId } });
+    throw error;
+  }
+
+  return res.status(201).json({
+    success: true,
+    message: "Free plan activated successfully",
+    data: { subscription: subscription.toJSON() },
   });
 });
 

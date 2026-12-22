@@ -12,6 +12,7 @@ router.get("/auth/me", requireOwner, authCtrl.getMe);
 router.patch("/auth/me", requireOwner, authCtrl.updateMe);
 router.patch("/auth/me/password", requireOwner, authCtrl.changeMyPassword);
 router.get("/subscription", requireOwner, authCtrl.getSubscription);
+router.post("/subscription/redeem-free", requireOwner, authCtrl.redeemFreePlan);
 
 // Protected Owner endpoints
 router.use(requireOwner);

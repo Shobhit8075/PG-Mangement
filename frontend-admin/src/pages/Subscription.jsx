@@ -29,13 +29,44 @@ const getRemainingDays = (subscription) => {
 
 const Subscription = () => {
   const { t } = useLanguage();
-  const { admin } = useAuth();
+  const { admin, refreshProfile } = useAuth();
   const [subscription, setSubscription] = useState(null);
   const [availablePlans, setAvailablePlans] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [checkoutNotice, setCheckoutNotice] = useState('');
+  const [checkoutError, setCheckoutError] = useState('');
+  const [redeemingPlanId, setRedeemingPlanId] = useState('');
   const remainingDays = getRemainingDays(subscription);
+
+  const handlePlanAction = async (plan) => {
+    const isFreePlan = Number(plan.amount) <= 0 || plan.cycle === 'Free Trial';
+    if (!isFreePlan) {
+      setCheckoutNotice('Checkout is not available yet.');
+      setCheckoutError('');
+      return;
+    }
+
+    setRedeemingPlanId(plan.id);
+    setCheckoutNotice('');
+    setCheckoutError('');
+    try {
+      const response = await api.post('/owner/subscription/redeem-free', {
+        templateId: plan.id,
+      });
+      const data = await fetchSubscription();
+      setSubscription(data.currentSubscription || response.data?.data?.subscription || null);
+      setAvailablePlans(data.availablePlans);
+      await refreshProfile();
+      setCheckoutNotice('Free plan activated successfully');
+    } catch (err) {
+      setCheckoutError(
+        err.response?.data?.message || t('Unable to activate this free plan.')
+      );
+    } finally {
+      setRedeemingPlanId('');
+    }
+  };
 
   useEffect(() => {
     let active = true;
@@ -160,6 +191,7 @@ const Subscription = () => {
           </h2>
           <p className="mt-1 text-[11px] text-slate-500">{t('Plans currently available from Super Admin')}</p>
           {checkoutNotice && <p role="status" className="mt-3 rounded-xl border border-indigo-100 bg-indigo-50 px-3 py-2 text-xs font-medium text-indigo-700">{t(checkoutNotice)}</p>}
+          {checkoutError && <p role="alert" className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">{t(checkoutError)}</p>}
           {error && availablePlans.length === 0 && (
             <p className="mt-2 text-xs text-rose-600">{t('Additional plan details could not be loaded.')}</p>
           )}
@@ -167,13 +199,18 @@ const Subscription = () => {
             <div className="mt-3 space-y-3">
               {availablePlans.map((plan) => {
                 const isCurrent = plan.id === subscription?.templateId || plan.id === subscription?.planId;
+                const isFreePlan = Number(plan.amount) <= 0 || plan.cycle === 'Free Trial';
+                const isRedeemed = isFreePlan && Boolean(plan.redeemed) && !isCurrent;
+                const blockedByCurrentPlan = isFreePlan && Boolean(subscription) && !isCurrent;
+                const isRedeeming = redeemingPlanId === plan.id;
                 return (
-                  <article key={plan.id} className={`overflow-hidden rounded-2xl border bg-white p-4 shadow-sm ${isCurrent ? 'border-indigo-300 ring-1 ring-indigo-100' : 'border-slate-200'}`}>
+                  <article key={plan.id} className={`overflow-hidden rounded-2xl border bg-white p-4 shadow-sm ${isCurrent ? 'border-indigo-300 ring-1 ring-indigo-100' : isRedeemed ? 'border-slate-200 bg-slate-50/70' : 'border-slate-200'}`}>
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
                           <h3 className="text-sm font-bold text-slate-900">{plan.name}</h3>
                           {isCurrent && <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-indigo-700">{t('Current Plan')}</span>}
+                          {isRedeemed && <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-slate-600">{t('Redeemed')}</span>}
                         </div>
                         {plan.tagline && <p className="mt-1 text-[11px] text-slate-500">{plan.tagline}</p>}
                       </div>
@@ -191,12 +228,22 @@ const Subscription = () => {
                     </ul>
                     <button
                       type="button"
-                      disabled={isCurrent}
-                      onClick={() => setCheckoutNotice('Checkout is not available yet.')}
-                      className={`mt-3 flex min-h-10 w-full items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-center text-[11px] font-bold transition ${isCurrent ? 'cursor-default bg-slate-100 text-slate-500' : 'bg-indigo-600 text-white shadow-sm shadow-indigo-200 hover:bg-indigo-700 active:scale-[0.99]'}`}
+                      disabled={isCurrent || isRedeemed || blockedByCurrentPlan || isRedeeming}
+                      onClick={() => handlePlanAction(plan)}
+                      className={`mt-3 flex min-h-10 w-full items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-center text-[11px] font-bold transition ${isCurrent || isRedeemed || blockedByCurrentPlan ? 'cursor-not-allowed bg-slate-100 text-slate-500' : 'bg-indigo-600 text-white shadow-sm shadow-indigo-200 hover:bg-indigo-700 active:scale-[0.99]'}`}
                     >
-                      {!isCurrent && <Zap className="h-3.5 w-3.5" />}
-                      {isCurrent ? t('Current Plan') : `${t('Switch to Plan')} (${formatCurrency(plan.amount)})`}
+                      {!isCurrent && !isRedeemed && !blockedByCurrentPlan && <Zap className="h-3.5 w-3.5" />}
+                      {isRedeeming
+                        ? t('Activating...')
+                        : isCurrent
+                          ? t('Current Plan')
+                          : isRedeemed
+                            ? t('Already Redeemed')
+                            : blockedByCurrentPlan
+                              ? t('Active plan already exists')
+                              : isFreePlan
+                                ? t('Redeem Free Plan')
+                                : `${t('Switch to Plan')} (${formatCurrency(plan.amount)})`}
                     </button>
                   </article>
                 );

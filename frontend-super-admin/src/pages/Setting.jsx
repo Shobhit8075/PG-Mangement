@@ -20,7 +20,6 @@ const Setting = () => {
       ...form,
       gstRate: Number(form.gstRate) || 0,
       defaultTrialDays: Number(form.defaultTrialDays) || 0,
-      defaultCommissionPercent: Number(form.defaultCommissionPercent) || 0,
     });
   };
 
@@ -152,7 +151,7 @@ const Setting = () => {
               </p>
             </div>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
                   GST Rate (%)
@@ -182,46 +181,9 @@ const Setting = () => {
                   className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-indigo-500"
                 />
               </div>
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  Default Commission (%)
-                </label>
-                <input
-                  type="number"
-                  step="0.25"
-                  min={0}
-                  value={form.defaultCommissionPercent}
-                  onChange={(e) =>
-                    setForm({
-                      ...form,
-                      defaultCommissionPercent: e.target.value,
-                    })
-                  }
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-indigo-500"
-                />
-              </div>
             </div>
 
             <div className="space-y-3 border-t border-slate-100 pt-4">
-              <label className="flex items-center justify-between rounded-xl border border-slate-200 p-3.5">
-                <div>
-                  <p className="text-sm font-semibold text-slate-900">
-                    Razorpay Gateway Integration
-                  </p>
-                  <p className="text-xs text-slate-500">
-                    Accept Cards, NetBanking, and UPI mandates from PG owners
-                  </p>
-                </div>
-                <input
-                  type="checkbox"
-                  checked={form.razorpayEnabled}
-                  onChange={(e) =>
-                    setForm({ ...form, razorpayEnabled: e.target.checked })
-                  }
-                  className="h-4 w-4 rounded text-indigo-600"
-                />
-              </label>
-
               <label className="flex items-center justify-between rounded-xl border border-slate-200 p-3.5">
                 <div>
                   <p className="text-sm font-semibold text-slate-900">

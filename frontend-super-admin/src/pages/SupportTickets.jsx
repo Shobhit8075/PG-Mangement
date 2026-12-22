@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CheckCheck, LifeBuoy, MessageSquare, Search, Send } from 'lucide-react';
 import { superAdminApi } from '../services/api';
 import { useAdmin } from '../context/adminStore';
+import ThemedDropdown from '../components/ThemedDropdown';
 
 const FILTERS = ['All', 'Open', 'In Progress', 'Resolved', 'Closed'];
 const STATUS_STYLES = {
@@ -151,12 +152,32 @@ const SupportTickets = () => {
             </div>
           </div>
           {loading ? <p className="p-6 text-center text-xs text-slate-500">Loading support tickets...</p> : visibleTickets.length ? (
-            <div className="max-h-[620px] divide-y divide-slate-100 overflow-y-auto">
+            <div className="max-h-[620px] space-y-2.5 overflow-y-auto bg-slate-50/60 p-3">
               {visibleTickets.map((ticket) => (
-                <button key={ticket.id} type="button" onClick={() => setSelectedId(ticket.id)} className={`w-full p-4 text-left transition ${selectedId === ticket.id ? 'bg-indigo-50/70' : 'hover:bg-slate-50'}`}>
-                  <div className="flex items-start justify-between gap-2"><p className="truncate text-xs font-bold text-slate-900">{ticket.subject}</p><span className="flex shrink-0 items-center gap-1.5"><span className={`rounded-full px-2 py-1 text-[9px] font-bold ${STATUS_STYLES[ticket.status] || STATUS_STYLES.Open}`}>{ticket.status}</span>{ticket.unreadForAdmin && <span className="rounded-full bg-indigo-600 px-2 py-1 text-[9px] font-bold text-white">New reply</span>}</span></div>
-                  <p className="mt-1 text-[10px] font-medium text-slate-600">{ticket.ownerName} · {ticket.code}</p>
-                  <p className="mt-1 line-clamp-1 text-[10px] text-slate-400">{ticket.category} · {new Date(ticket.updatedAt || ticket.createdAt).toLocaleDateString()}</p>
+                <button
+                  key={ticket.id}
+                  type="button"
+                  onClick={() => setSelectedId(ticket.id)}
+                  className={`w-full rounded-2xl border p-3.5 text-left transition sm:p-4 ${
+                    selectedId === ticket.id
+                      ? 'border-indigo-200 bg-white shadow-sm ring-2 ring-indigo-100'
+                      : 'border-slate-200 bg-white hover:border-indigo-200 hover:shadow-sm'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="rounded-lg bg-indigo-50 px-2.5 py-1 text-[10px] font-bold tracking-wide text-indigo-700">{ticket.code}</span>
+                    <span className="flex shrink-0 items-center gap-1.5">
+                      {ticket.unreadForAdmin && <span className="rounded-full bg-indigo-600 px-2 py-1 text-[9px] font-bold text-white">New reply</span>}
+                      <span className={`rounded-full px-2.5 py-1 text-[9px] font-bold ${STATUS_STYLES[ticket.status] || STATUS_STYLES.Open}`}>{ticket.status}</span>
+                    </span>
+                  </div>
+                  <p className="mt-3 line-clamp-2 text-sm font-bold leading-5 text-slate-900">{ticket.subject}</p>
+                  <p className="mt-1.5 truncate text-xs font-medium text-slate-700">{ticket.ownerName}</p>
+                  <p className="mt-2 line-clamp-2 text-[11px] leading-4 text-slate-500">{ticket.messages?.at(-1)?.message || ticket.description}</p>
+                  <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
+                    <span className="truncate rounded-md bg-slate-50 px-2 py-1 text-[10px] font-medium text-slate-600">{ticket.category}</span>
+                    <time className="shrink-0 text-[10px] text-slate-400">{new Date(ticket.updatedAt || ticket.createdAt).toLocaleDateString()}</time>
+                  </div>
                 </button>
               ))}
             </div>
@@ -168,7 +189,7 @@ const SupportTickets = () => {
             <>
               <header className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 p-4 sm:p-5">
                 <div className="min-w-0"><p className="text-[10px] font-semibold text-indigo-600">{selected.code} · {selected.category}</p><h2 className="mt-1 text-base font-bold text-slate-900">{selected.subject}</h2><p className="mt-1 text-xs text-slate-500">{selected.ownerName}{selected.ownerEmail ? ` · ${selected.ownerEmail}` : ''}</p></div>
-                <label className="flex items-center gap-2 text-xs text-slate-500">Status<select value={selected.status} disabled={saving} onChange={(event) => updateTicket({ status: event.target.value })} className="h-9 rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-700 outline-none focus:border-indigo-400">{FILTERS.slice(1).map((status) => <option key={status}>{status}</option>)}</select></label>
+                <label className="flex items-center gap-2 text-xs text-slate-500">Status<ThemedDropdown value={selected.status} disabled={saving} onChange={(event) => updateTicket({ status: event.target.value })} size="sm" className="min-w-[132px]" buttonClassName="bg-white font-semibold" aria-label="Ticket status">{FILTERS.slice(1).map((status) => <option key={status} value={status}>{status}</option>)}</ThemedDropdown></label>
               </header>
               <div className="flex-1 space-y-3 overflow-y-auto bg-slate-50/70 p-4 sm:p-5">
                 <div className="flex justify-center"><span className="rounded-full border border-slate-200 bg-white px-3 py-1 text-[10px] font-semibold text-slate-500 shadow-sm">{formatMessageDate(selected.createdAt)}</span></div>

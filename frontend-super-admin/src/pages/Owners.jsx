@@ -70,7 +70,7 @@ const Owners = () => {
   const [changeTemplateId, setChangeTemplateId] = useState("");
   const [subscriptionPaymentMode, setSubscriptionPaymentMode] = useState("Unpaid");
   const [partialPaidAmount, setPartialPaidAmount] = useState("");
-  const [subscriptionPaymentMethod, setSubscriptionPaymentMethod] = useState("Manual");
+  const [subscriptionPaymentMethod, setSubscriptionPaymentMethod] = useState("Cash");
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const selectedOwnerId = searchParams.get("ownerId");
@@ -286,7 +286,7 @@ const Owners = () => {
     );
     setSubscriptionPaymentMode("Unpaid");
     setPartialPaidAmount("");
-    setSubscriptionPaymentMethod("Manual");
+    setSubscriptionPaymentMethod("Cash");
     setSubscriptionAction("change");
   };
 
@@ -294,7 +294,7 @@ const Owners = () => {
     setChangeTemplateId("");
     setSubscriptionPaymentMode("Unpaid");
     setPartialPaidAmount("");
-    setSubscriptionPaymentMethod("Manual");
+    setSubscriptionPaymentMethod("Cash");
     setSubscriptionAction("add");
   };
 
@@ -937,7 +937,7 @@ const Owners = () => {
                 <label htmlFor="change-subscription-plan" className="mb-1.5 block text-sm font-semibold text-slate-700">
                   New plan *
                 </label>
-                <select
+                <ThemedDropdown
                   id="change-subscription-plan"
                   required
                   value={changeTemplateId}
@@ -955,7 +955,8 @@ const Owners = () => {
                     );
                     setPartialPaidAmount("");
                   }}
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-indigo-500"
+                  size="lg"
+                  className="w-full"
                 >
                   <option value="" disabled>Select an active plan</option>
                   {activeSubscriptionTemplates.map((template) => (
@@ -963,7 +964,7 @@ const Owners = () => {
                       {template.name} · {template.cycle} · {formatINR(template.amount)}
                     </option>
                   ))}
-                </select>
+                </ThemedDropdown>
                 <p className="mt-2 text-xs text-slate-500">
                   Plan dates will restart from today using the selected plan duration.
                 </p>
@@ -981,19 +982,21 @@ const Owners = () => {
                         <label htmlFor="subscription-payment-mode" className="mb-1.5 block text-sm font-semibold text-slate-700">
                           Payment mode *
                         </label>
-                        <select
+                        <ThemedDropdown
                           id="subscription-payment-mode"
+                          required
                           value={subscriptionPaymentMode}
                           onChange={(event) => {
                             setSubscriptionPaymentMode(event.target.value);
                             setPartialPaidAmount("");
                           }}
-                          className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-indigo-500"
+                          size="lg"
+                          className="w-full"
                         >
                           <option value="Paid">Paid in full</option>
                           <option value="Unpaid">Unpaid</option>
                           <option value="Partially Paid">Partially paid</option>
-                        </select>
+                        </ThemedDropdown>
                       </div>
                       {subscriptionPaymentMode === "Partially Paid" && (
                         <div>
@@ -1024,20 +1027,20 @@ const Owners = () => {
                           <label htmlFor="subscription-payment-method" className="mb-1.5 block text-sm font-semibold text-slate-700">
                             Payment method *
                           </label>
-                          <select
+                          <ThemedDropdown
                             id="subscription-payment-method"
+                            required
                             value={subscriptionPaymentMethod}
                             onChange={(event) =>
                               setSubscriptionPaymentMethod(event.target.value)
                             }
-                            className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-indigo-500"
+                            size="lg"
+                            className="w-full"
                           >
-                            <option value="Manual">Manual</option>
-                            <option value="Razorpay UPI">Razorpay UPI</option>
-                            <option value="Card">Card</option>
                             <option value="Cash">Cash</option>
+                            <option value="UPI">UPI</option>
                             <option value="Bank Transfer">Bank Transfer</option>
-                          </select>
+                          </ThemedDropdown>
                         </div>
                       )}
                     </div>

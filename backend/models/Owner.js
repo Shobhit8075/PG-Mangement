@@ -24,6 +24,7 @@ const ownerSchema = new mongoose.Schema(
     notes: { type: String, default: "" },
     customRoomTypes: { type: [String], default: [] },
     hiddenRoomTypes: { type: [String], default: [] },
+    redeemedFreePlanIds: { type: [String], default: [] },
     customFacilities: {
       type: [{ _id: false, id: { type: String, required: true }, name: { type: String, required: true } }],
       default: [],
