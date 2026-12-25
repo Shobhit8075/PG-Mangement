@@ -4,6 +4,7 @@ import { AuthContext } from './useAuth';
 
 export const AuthProvider = ({ children }) => {
   const [admin, setAdmin] = useState(null);
+  const [platformName, setPlatformName] = useState('StayEase');
   const [loading, setLoading] = useState(() => Boolean(localStorage.getItem(TOKEN_KEY)));
 
   const refreshProfile = useCallback(async () => {
@@ -11,6 +12,29 @@ export const AuthProvider = ({ children }) => {
     const profile = res.data?.data || null;
     setAdmin(profile);
     return profile;
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    const refresh = async () => {
+      try {
+        const res = await api.get('/owner/platform-name');
+        const name = res.data?.data?.platformName;
+        if (active && typeof name === 'string' && name.trim()) {
+          setPlatformName(name.trim());
+        }
+      } catch (error) {
+        if (active) console.error('Unable to load platform name:', error);
+      }
+    };
+    refresh();
+    window.addEventListener('focus', refresh);
+    const refreshTimer = window.setInterval(refresh, 60_000);
+    return () => {
+      active = false;
+      window.removeEventListener('focus', refresh);
+      window.clearInterval(refreshTimer);
+    };
   }, []);
 
   useEffect(() => {
@@ -50,7 +74,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ admin, loading, login, logout, setAdmin, refreshProfile }}>
+    <AuthContext.Provider value={{ admin, loading, platformName, login, logout, setAdmin, refreshProfile }}>
       {children}
     </AuthContext.Provider>
   );

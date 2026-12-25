@@ -8,6 +8,7 @@ const router = express.Router();
 
 // Auth
 router.post("/auth/login", authCtrl.login);
+router.get("/platform-name", authCtrl.getPlatformName);
 router.get("/auth/me", requireOwner, authCtrl.getMe);
 router.patch("/auth/me", requireOwner, authCtrl.updateMe);
 router.patch("/auth/me/password", requireOwner, authCtrl.changeMyPassword);

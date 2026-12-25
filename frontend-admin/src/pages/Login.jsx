@@ -7,7 +7,7 @@ import { LanguageSwitcher } from '../components/LanguageControls';
 const isPhoneInput = (val) => /^[+\d\s()-]+$/.test(val.trim());
 
 const Login = () => {
-  const { login } = useAuth();
+  const { login, platformName } = useAuth();
   const { t } = useLanguage();
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
@@ -51,7 +51,7 @@ const Login = () => {
               <ShieldCheck className="h-6 w-6" />
             </div>
             <div>
-              <h1 className="text-xl font-bold tracking-tight text-slate-900">StayEase</h1>
+              <h1 className="text-xl font-bold tracking-tight text-slate-900">{platformName}</h1>
               <p className="text-[11px] font-semibold tracking-wider text-indigo-600 uppercase">
                 {t('PG Owner Console')}
               </p>
@@ -161,7 +161,7 @@ const Login = () => {
           </form>
 
           <p className="mt-7 text-center text-xs text-slate-500">
-            {t('Account credentials are issued by')} <span className="font-semibold text-indigo-600">StayEase Super Admin</span>
+            {t('Account credentials are issued by')} <span className="font-semibold text-indigo-600">{platformName} Super Admin</span>
           </p>
         </div>
       </div>

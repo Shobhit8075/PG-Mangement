@@ -36,7 +36,7 @@ const QUICK_ADD_ITEMS = [
 
 const AdminLayout = () => {
   const { t } = useLanguage();
-  const { admin } = useAuth();
+  const { admin, platformName } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -122,7 +122,7 @@ const AdminLayout = () => {
               </div>
               <div>
                 <span className="block text-sm font-bold tracking-tight text-slate-900">
-                  StayEase
+                  {platformName}
                 </span>
                 <span className={`block text-[10px] font-semibold tracking-wider uppercase ${planActive ? 'text-indigo-600' : 'text-slate-500'}`}>
                   {planActive === null ? t('Checking plan...') : t(planActive ? 'Plan Active' : 'Plan Inactive')}

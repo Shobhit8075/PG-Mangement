@@ -2,6 +2,7 @@ const mongoose = require("mongoose");
 const Owner = require("../models/Owner");
 const Subscription = require("../models/Subscription");
 const SubscriptionTemplate = require("../models/SubscriptionTemplate");
+const PlatformSettings = require("../models/PlatformSettings");
 const PgBuilding = require("../models/PgBuilding");
 const {
   signToken,
@@ -52,6 +53,14 @@ const getAvailableTemplates = (templates, subscriptions, redeemedFreePlanIds = [
     };
   });
 };
+
+exports.getPlatformName = asyncHandler(async (_req, res) => {
+  const settings = await PlatformSettings.findOne({ key: "default" });
+  return res.status(200).json({
+    success: true,
+    data: { platformName: settings?.platformName || "StayEase" },
+  });
+});
 
 const enrichOwnerProfile = async (ownerDoc) => {
   const ownerId = ownerDoc.code || String(ownerDoc._id);
