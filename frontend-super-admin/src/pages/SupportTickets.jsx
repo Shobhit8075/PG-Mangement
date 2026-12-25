@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { CheckCheck, LifeBuoy, MessageSquare, Search, Send } from 'lucide-react';
 import { superAdminApi } from '../services/api';
 import { useAdmin } from '../context/adminStore';
@@ -31,22 +31,28 @@ const SupportTickets = () => {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
-  const loadTickets = useCallback(async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const response = await superAdminApi.getSupportTickets();
-      const rows = response.data?.data || [];
-      setTickets(rows);
-      setSelectedId((current) => current || rows[0]?.id || '');
-    } catch (err) {
-      setError(err.response?.data?.message || 'Unable to load support tickets.');
-    } finally {
-      setLoading(false);
-    }
+  useEffect(() => {
+    let active = true;
+    const fetchTickets = async () => {
+      try {
+        const response = await superAdminApi.getSupportTickets();
+        if (!active) return;
+        const rows = response.data?.data || [];
+        setTickets(rows);
+        setSelectedId((current) => current || rows[0]?.id || '');
+      } catch (err) {
+        if (active) {
+          setError(err.response?.data?.message || 'Unable to load support tickets.');
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    fetchTickets();
+    return () => {
+      active = false;
+    };
   }, []);
-
-  useEffect(() => { loadTickets(); }, [loadTickets]);
 
   useEffect(() => {
     let active = true;

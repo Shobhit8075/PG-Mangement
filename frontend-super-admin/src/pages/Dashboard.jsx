@@ -2,12 +2,8 @@ import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Users,
-  Building2,
   IndianRupee,
   Crown,
-  CheckCircle2,
-  Clock,
-  BedDouble,
   ArrowUpRight,
 } from "lucide-react";
 import { useAdmin } from "../context/adminStore";
@@ -17,7 +13,7 @@ import RevenueChart from "../components/RevenueChart";
 import DonutChart from "../components/DonutChart";
 import ThemedDropdown from "../components/ThemedDropdown";
 import { revenueSeries7Months, revenueSeriesYear } from "../data/mockData";
-import { formatDate, formatINR } from "../utils/formatters";
+import { formatINR } from "../utils/formatters";
 
 const Dashboard = () => {
   const navigate = useNavigate();
@@ -26,7 +22,6 @@ const Dashboard = () => {
     pgs,
     subscriptions,
     payments,
-    setOwnerStatus,
   } = useAdmin();
 
   const [timeframe, setTimeframe] = useState("7m");
@@ -73,19 +68,6 @@ const Dashboard = () => {
       ],
     };
   }, [subscriptions]);
-
-  const pendingApprovals = useMemo(() => {
-    const pendingOwnersList = owners
-      .filter((o) => o.status === "Pending")
-      .map((o) => ({
-        kind: "Owner",
-        id: o.id,
-        title: o.name,
-        subtitle: `${o.address || o.city || "Address not provided"} · ${o.email}`,
-        date: o.joinedAt,
-      }));
-    return pendingOwnersList;
-  }, [owners]);
 
   const chartData =
     timeframe === "1y" ? revenueSeriesYear : revenueSeries7Months;
