@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Search,
@@ -8,6 +8,7 @@ import {
   XCircle,
   CheckCircle2,
   Trash2,
+  Loader2,
 } from "lucide-react";
 import { useAdmin } from "../context/adminStore";
 import StatusBadge from "../components/StatusBadge";
@@ -22,6 +23,9 @@ const PLAN_DURATIONS = {
   "Free Trial": 3,
   "Custom Day": 7,
 };
+
+const getRenewalDate = (renewalDate) =>
+  new Date(renewalDate || Date.now());
 
 const Subscriptions = () => {
   const navigate = useNavigate();
@@ -48,6 +52,21 @@ const Subscriptions = () => {
     durationDays: PLAN_DURATIONS.Monthly,
     amount: "0",
   });
+  const [pendingAction, setPendingAction] = useState("");
+  const actionInProgress = useRef(false);
+
+  const runAction = async (action, callback) => {
+    if (actionInProgress.current) return null;
+    actionInProgress.current = true;
+    setPendingAction(action);
+    try {
+      return await callback();
+    } finally {
+      actionInProgress.current = false;
+      setPendingAction("");
+    }
+  };
+
   const filteredSubs = useMemo(() => {
     const q = search.trim().toLowerCase();
     return subscriptions.filter((s) => {
@@ -78,14 +97,16 @@ const Subscriptions = () => {
   );
 
   const handleRenew = (sub) => {
-    const nextDate = new Date(sub.renewalDate || Date.now());
+    const nextDate = getRenewalDate(sub.renewalDate);
     const durationDays =
       sub.durationDays || PLAN_DURATIONS[sub.cycle] || PLAN_DURATIONS.Monthly;
     nextDate.setDate(nextDate.getDate() + durationDays);
-    updateSubscription(sub.id, {
-      status: "Active",
-      renewalDate: nextDate.toISOString().slice(0, 10),
-    });
+    return runAction(`renew:${sub.id}`, () =>
+      updateSubscription(sub.id, {
+        status: "Active",
+        renewalDate: nextDate.toISOString().slice(0, 10),
+      })
+    );
   };
 
   const openTemplatePage = () => {
@@ -109,20 +130,39 @@ const Subscriptions = () => {
 
   const handleTemplateSubmit = async (e) => {
     e.preventDefault();
-    const created = await createSubscriptionTemplate({
-      ...templateForm,
-      name: templateForm.name.trim(),
-      durationDays: Number(templateForm.durationDays),
-      amount: templateForm.cycle === "Free Trial" ? 0 : Number(templateForm.amount),
-    });
+    const created = await runAction("create-template", () =>
+      createSubscriptionTemplate({
+        ...templateForm,
+        name: templateForm.name.trim(),
+        durationDays: Number(templateForm.durationDays),
+        amount: templateForm.cycle === "Free Trial" ? 0 : Number(templateForm.amount),
+      })
+    );
     if (created) setPageMode(null);
   };
 
   const handleDeleteSubscription = async () => {
     if (!subscriptionToDelete) return;
-    const deleted = await deleteSubscription(subscriptionToDelete.id);
+    const deleted = await runAction("delete-subscription", () =>
+      deleteSubscription(subscriptionToDelete.id)
+    );
     if (deleted) setSubscriptionToDelete(null);
   };
+
+  const handleTemplateToggle = (templateId) =>
+    runAction(`template:${templateId}`, () =>
+      toggleSubscriptionTemplateActive(templateId)
+    );
+
+  const handleAutoRenewToggle = (sub) =>
+    runAction(`auto-renew:${sub.id}`, () =>
+      updateSubscription(sub.id, { autoRenew: !sub.autoRenew })
+    );
+
+  const handleSubscriptionStatus = (sub, status) =>
+    runAction(`status:${sub.id}`, () =>
+      updateSubscription(sub.id, { status })
+    );
 
   const openOwnerProfile = (sub) => {
     const matchedOwner = owners.find(
@@ -234,8 +274,9 @@ const Subscriptions = () => {
               <button type="button" onClick={() => setPageMode(null)} className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">
                 Cancel
               </button>
-              <button type="submit" className="rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700">
-                Save Template
+              <button type="submit" disabled={Boolean(pendingAction)} className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-wait disabled:opacity-60">
+                {pendingAction === "create-template" && <Loader2 size={15} className="animate-spin" />}
+                {pendingAction === "create-template" ? "Saving..." : "Save Template"}
               </button>
             </div>
           </form>
@@ -303,10 +344,12 @@ const Subscriptions = () => {
                   <span className="text-lg font-bold text-indigo-700">{formatINR(template.amount)}</span>
                   <button
                     type="button"
-                    onClick={() => toggleSubscriptionTemplateActive(template.id)}
-                    className="text-xs font-semibold text-slate-600 hover:text-indigo-700"
+                    onClick={() => handleTemplateToggle(template.id)}
+                    disabled={Boolean(pendingAction)}
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-indigo-700 disabled:cursor-wait disabled:opacity-60"
                   >
-                    {template.active ? "Archive" : "Activate"}
+                    {pendingAction === `template:${template.id}` && <Loader2 size={13} className="animate-spin" />}
+                    {pendingAction === `template:${template.id}` ? "Saving..." : template.active ? "Archive" : "Activate"}
                   </button>
                 </div>
               </article>
@@ -426,18 +469,16 @@ const Subscriptions = () => {
                     <td className="px-5 py-3.5">
                       <button
                         type="button"
-                        onClick={() =>
-                          updateSubscription(sub.id, {
-                            autoRenew: !sub.autoRenew,
-                          })
-                        }
+                        onClick={() => handleAutoRenewToggle(sub)}
+                        disabled={Boolean(pendingAction)}
                         className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                           sub.autoRenew
                             ? "bg-indigo-50 text-indigo-700"
                             : "bg-slate-100 text-slate-500"
-                        }`}
+                        } disabled:cursor-wait disabled:opacity-60`}
                       >
-                        {sub.autoRenew ? "Enabled" : "Off"}
+                        {pendingAction === `auto-renew:${sub.id}` && <Loader2 size={12} className="mr-1 inline animate-spin" />}
+                        {pendingAction === `auto-renew:${sub.id}` ? "Saving..." : sub.autoRenew ? "Enabled" : "Off"}
                       </button>
                     </td>
                     <td className="px-5 py-3.5">
@@ -448,32 +489,31 @@ const Subscriptions = () => {
                         <button
                           type="button"
                           onClick={() => handleRenew(sub)}
+                          disabled={Boolean(pendingAction)}
                           title="Renew plan"
-                          className="rounded-lg p-1.5 text-indigo-600 hover:bg-indigo-50"
+                          className="rounded-lg p-1.5 text-indigo-600 hover:bg-indigo-50 disabled:cursor-wait disabled:opacity-60"
                         >
-                          <RefreshCw size={15} />
+                          {pendingAction === `renew:${sub.id}` ? <Loader2 size={15} className="animate-spin" /> : <RefreshCw size={15} />}
                         </button>
                         {sub.status !== "Active" ? (
                           <button
                             type="button"
-                            onClick={() =>
-                              updateSubscription(sub.id, { status: "Active" })
-                            }
+                            onClick={() => handleSubscriptionStatus(sub, "Active")}
+                            disabled={Boolean(pendingAction)}
                             title="Activate"
-                            className="rounded-lg p-1.5 text-emerald-600 hover:bg-emerald-50"
+                            className="rounded-lg p-1.5 text-emerald-600 hover:bg-emerald-50 disabled:cursor-wait disabled:opacity-60"
                           >
-                            <CheckCircle2 size={16} />
+                            {pendingAction === `status:${sub.id}` ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />}
                           </button>
                         ) : (
                           <button
                             type="button"
-                            onClick={() =>
-                              updateSubscription(sub.id, { status: "Cancelled" })
-                            }
+                            onClick={() => handleSubscriptionStatus(sub, "Cancelled")}
+                            disabled={Boolean(pendingAction)}
                             title="Cancel subscription"
-                            className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50"
+                            className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50 disabled:cursor-wait disabled:opacity-60"
                           >
-                            <XCircle size={16} />
+                            {pendingAction === `status:${sub.id}` ? <Loader2 size={16} className="animate-spin" /> : <XCircle size={16} />}
                           </button>
                         )}
                         {sub.status === "Pending" && (
@@ -522,9 +562,11 @@ const Subscriptions = () => {
             <button
               type="button"
               onClick={handleDeleteSubscription}
-              className="rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700"
+              disabled={Boolean(pendingAction)}
+              className="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700 disabled:cursor-wait disabled:opacity-60"
             >
-              Delete
+              {pendingAction === "delete-subscription" && <Loader2 size={15} className="animate-spin" />}
+              {pendingAction === "delete-subscription" ? "Deleting..." : "Delete"}
             </button>
           </div>
         </div>

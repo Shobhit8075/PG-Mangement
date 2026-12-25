@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   Search,
   Plus,
@@ -19,6 +19,7 @@ import {
   CalendarPlus,
   ArrowRightLeft,
   Clock3,
+  Loader2,
 } from "lucide-react";
 import { useAdmin } from "../context/adminStore";
 import StatusBadge from "../components/StatusBadge";
@@ -83,6 +84,20 @@ const Owners = () => {
     }
   };
   const [invoicePayment, setInvoicePayment] = useState(null);
+  const [pendingAction, setPendingAction] = useState("");
+  const actionInProgress = useRef(false);
+
+  const runAction = async (action, callback) => {
+    if (actionInProgress.current) return null;
+    actionInProgress.current = true;
+    setPendingAction(action);
+    try {
+      return await callback();
+    } finally {
+      actionInProgress.current = false;
+      setPendingAction("");
+    }
+  };
 
   const locations = useMemo(
     () => [
@@ -253,22 +268,24 @@ const Owners = () => {
       addToast("Enter a partial amount greater than zero and less than the plan price", "error");
       return;
     }
-    const saved = editingId
-      ? await updateOwner(editingId, {
-          name: form.name.trim(),
-          email: form.email.trim().toLowerCase(),
-          phone: form.phone.trim(),
-          address: form.address.trim(),
-          status: form.status,
-          gstin: form.gstin.trim(),
-          notes: form.notes.trim(),
-        })
-      : await addOwner({
-          ...form,
-          address: form.address.trim(),
-          subscriptionTemplateId: form.subscriptionTemplateId || undefined,
-          partialPaidAmount: Number(form.partialPaidAmount) || undefined,
-        });
+    const saved = await runAction("save-owner", () =>
+      editingId
+        ? updateOwner(editingId, {
+            name: form.name.trim(),
+            email: form.email.trim().toLowerCase(),
+            phone: form.phone.trim(),
+            address: form.address.trim(),
+            status: form.status,
+            gstin: form.gstin.trim(),
+            notes: form.notes.trim(),
+          })
+        : addOwner({
+            ...form,
+            address: form.address.trim(),
+            subscriptionTemplateId: form.subscriptionTemplateId || undefined,
+            partialPaidAmount: Number(form.partialPaidAmount) || undefined,
+          })
+    );
     if (!saved) return;
     setModalOpen(false);
   };
@@ -298,6 +315,9 @@ const Owners = () => {
     setSubscriptionAction("add");
   };
 
+  const handleOwnerStatus = (ownerId, status) =>
+    runAction(`owner-status:${ownerId}`, () => setOwnerStatus(ownerId, status));
+
   const handleSubscriptionAction = async (event) => {
     event.preventDefault();
     const subscription = selectedOwnerCurrentSubscription;
@@ -323,10 +343,12 @@ const Owners = () => {
       }
       const extensionStart = renewalDate > today ? renewalDate : today;
       extensionStart.setDate(extensionStart.getDate() + days);
-      const saved = await updateSubscription(subscription.id, {
-        status: subscription.status === "Trial" ? "Trial" : "Active",
-        renewalDate: extensionStart.toISOString().slice(0, 10),
-      });
+      const saved = await runAction("subscription-action", () =>
+        updateSubscription(subscription.id, {
+          status: subscription.status === "Trial" ? "Trial" : "Active",
+          renewalDate: extensionStart.toISOString().slice(0, 10),
+        })
+      );
       if (saved) setSubscriptionAction(null);
       return;
     }
@@ -357,12 +379,14 @@ const Owners = () => {
       return;
     }
     if (subscriptionAction === "add") {
-      const saved = await createSubscription(selectedOwner.id, {
-        templateId: template.id,
-        paymentMode,
-        partialPaidAmount: Number(partialPaidAmount) || undefined,
-        method: subscriptionPaymentMethod,
-      });
+      const saved = await runAction("subscription-action", () =>
+        createSubscription(selectedOwner.id, {
+          templateId: template.id,
+          paymentMode,
+          partialPaidAmount: Number(partialPaidAmount) || undefined,
+          method: subscriptionPaymentMethod,
+        })
+      );
       if (saved) setSubscriptionAction(null);
       return;
     }
@@ -370,24 +394,26 @@ const Owners = () => {
     const startDate = new Date();
     const renewalDate = new Date(startDate);
     renewalDate.setDate(renewalDate.getDate() + Number(template.durationDays));
-    const saved = await updateSubscription(subscription.id, {
-      templateId: template.id,
-      planId: template.id,
-      planName: template.name,
-      cycle: template.cycle,
-      durationDays: Number(template.durationDays),
-      amount: paymentMode === "Free" ? 0 : Number(template.amount),
-      paymentMode,
-      status: template.cycle === "Free Trial" ? "Trial" : "Active",
-      partialPaidAmount: Number(partialPaidAmount) || undefined,
-      method: subscriptionPaymentMethod,
-      startDate: startDate.toISOString().slice(0, 10),
-      renewalDate: renewalDate.toISOString().slice(0, 10),
-      autoRenew:
-        template.cycle === "Free Trial" || paymentMode === "Free"
-          ? false
-          : subscription.autoRenew,
-    });
+    const saved = await runAction("subscription-action", () =>
+      updateSubscription(subscription.id, {
+        templateId: template.id,
+        planId: template.id,
+        planName: template.name,
+        cycle: template.cycle,
+        durationDays: Number(template.durationDays),
+        amount: paymentMode === "Free" ? 0 : Number(template.amount),
+        paymentMode,
+        status: template.cycle === "Free Trial" ? "Trial" : "Active",
+        partialPaidAmount: Number(partialPaidAmount) || undefined,
+        method: subscriptionPaymentMethod,
+        startDate: startDate.toISOString().slice(0, 10),
+        renewalDate: renewalDate.toISOString().slice(0, 10),
+        autoRenew:
+          template.cycle === "Free Trial" || paymentMode === "Free"
+            ? false
+            : subscription.autoRenew,
+      })
+    );
     if (saved) setSubscriptionAction(null);
   };
 
@@ -488,8 +514,9 @@ const Owners = () => {
               </button>
               <button
                 type="button"
+                disabled={Boolean(pendingAction)}
                 onClick={() =>
-                  setOwnerStatus(
+                  handleOwnerStatus(
                     selectedOwner.id,
                     selectedOwner.status === "Active" ? "Suspended" : "Active"
                   )
@@ -498,9 +525,10 @@ const Owners = () => {
                   selectedOwner.status === "Active"
                     ? "bg-rose-600 hover:bg-rose-700"
                     : "bg-emerald-600 hover:bg-emerald-700"
-                }`}
+                } disabled:cursor-wait disabled:opacity-60`}
               >
-                {selectedOwner.status === "Active"
+                {pendingAction === `owner-status:${selectedOwner.id}` && <Loader2 size={15} className="mr-1.5 inline animate-spin" />}
+                {pendingAction === `owner-status:${selectedOwner.id}` ? "Updating..." : selectedOwner.status === "Active"
                   ? "Suspend Owner"
                   : "Activate Owner"}
               </button>
@@ -1057,9 +1085,13 @@ const Owners = () => {
               </button>
               <button
                 type="submit"
-                className="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700"
+                disabled={Boolean(pendingAction)}
+                className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-wait disabled:opacity-60"
               >
-                {subscriptionAction === "extend"
+                {pendingAction === "subscription-action" && <Loader2 size={15} className="animate-spin" />}
+                {pendingAction === "subscription-action"
+                  ? "Saving..."
+                  : subscriptionAction === "extend"
                   ? "Extend plan"
                   : subscriptionAction === "add"
                     ? "Add plan"
@@ -1222,21 +1254,23 @@ const Owners = () => {
                         {owner.status !== "Active" && (
                           <button
                             type="button"
-                            onClick={() => setOwnerStatus(owner.id, "Active")}
+                            disabled={Boolean(pendingAction)}
+                            onClick={() => handleOwnerStatus(owner.id, "Active")}
                             title="Approve / Activate"
-                            className="rounded-lg p-1.5 text-emerald-600 hover:bg-emerald-50"
+                            className="rounded-lg p-1.5 text-emerald-600 hover:bg-emerald-50 disabled:cursor-wait disabled:opacity-60"
                           >
-                            <CheckCircle size={16} />
+                            {pendingAction === `owner-status:${owner.id}` ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle size={16} />}
                           </button>
                         )}
                         {owner.status !== "Suspended" && (
                           <button
                             type="button"
-                            onClick={() => setOwnerStatus(owner.id, "Suspended")}
+                            disabled={Boolean(pendingAction)}
+                            onClick={() => handleOwnerStatus(owner.id, "Suspended")}
                             title="Suspend owner"
-                            className="rounded-lg p-1.5 text-amber-600 hover:bg-amber-50"
+                            className="rounded-lg p-1.5 text-amber-600 hover:bg-amber-50 disabled:cursor-wait disabled:opacity-60"
                           >
-                            <Ban size={16} />
+                            {pendingAction === `owner-status:${owner.id}` ? <Loader2 size={16} className="animate-spin" /> : <Ban size={16} />}
                           </button>
                         )}
                       </div>
@@ -1559,10 +1593,11 @@ const Owners = () => {
             </button>
             <button
               type="submit"
-              disabled={!editingId && (!form.subscriptionTemplateId || !activeSubscriptionTemplates.length)}
-              className="rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+              disabled={Boolean(pendingAction) || (!editingId && (!form.subscriptionTemplateId || !activeSubscriptionTemplates.length))}
+              className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {editingId ? "Save Changes" : "Create Owner"}
+              {pendingAction === "save-owner" && <Loader2 size={15} className="animate-spin" />}
+              {pendingAction === "save-owner" ? "Saving..." : editingId ? "Save Changes" : "Create Owner"}
             </button>
           </div>
         </form>

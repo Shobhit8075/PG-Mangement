@@ -6,6 +6,10 @@ The owner app supports English, Hinglish (Hindi written in Latin script), and Hi
 
 When adding interface text, use `useLanguage()` from `src/context/languageStore.js` and wrap the English source text with `t(...)`. Add its Hinglish and Hindi translations to `src/context/LanguageContext.jsx`.
 
+## Install on a phone
+
+The production Owner Admin site is installable as a PWA. Deploy it over HTTPS, open it in a supported mobile browser, then use the browser's **Install app** or **Add to Home Screen** option. The service worker caches the app shell and static assets; subscription, profile, and other API data still require a network connection.
+
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 
 Currently, two official plugins are available:

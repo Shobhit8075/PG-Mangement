@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Save, RotateCcw, Shield, Bell, Building2 } from "lucide-react";
+import { Save, RotateCcw, Shield, Bell, Building2, Loader2 } from "lucide-react";
 import { useAdmin } from "../context/adminStore";
 
 const TABS = [
@@ -12,14 +12,32 @@ const Setting = () => {
   const { settings, saveSettings, resetDemoData } = useAdmin();
   const [activeTab, setActiveTab] = useState("general");
   const [form, setForm] = useState(settings);
+  const [saving, setSaving] = useState(false);
+  const [resetting, setResetting] = useState(false);
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
-    saveSettings({
-      ...form,
-      gstRate: Number(form.gstRate) || 0,
-      defaultTrialDays: Number(form.defaultTrialDays) || 0,
-    });
+    if (saving || resetting) return;
+    setSaving(true);
+    try {
+      await saveSettings({
+        ...form,
+        gstRate: Number(form.gstRate) || 0,
+        defaultTrialDays: Number(form.defaultTrialDays) || 0,
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleResetDemoData = async () => {
+    if (saving || resetting) return;
+    setResetting(true);
+    try {
+      await resetDemoData();
+    } finally {
+      setResetting(false);
+    }
   };
 
   return (
@@ -237,12 +255,12 @@ const Setting = () => {
               </div>
               <button
                 type="button"
-                onClick={() => {
-                  resetDemoData();
-                }}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                onClick={handleResetDemoData}
+                disabled={saving || resetting}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:cursor-wait disabled:opacity-60"
               >
-                <RotateCcw size={14} /> Reset Demo Data
+                {resetting ? <Loader2 size={14} className="animate-spin" /> : <RotateCcw size={14} />}
+                {resetting ? "Resetting..." : "Reset Demo Data"}
               </button>
             </div>
           </div>
@@ -251,9 +269,11 @@ const Setting = () => {
         <div className="mt-6 flex justify-end border-t border-slate-100 pt-4">
           <button
             type="submit"
-            className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700"
+            disabled={saving || resetting}
+            className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-wait disabled:opacity-60"
           >
-            <Save size={16} /> Save Settings
+            {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
+            {saving ? "Saving..." : "Save Settings"}
           </button>
         </div>
       </form>

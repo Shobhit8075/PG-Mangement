@@ -7,6 +7,7 @@ import {
   Settings,
   RotateCcw,
   CheckCheck,
+  Loader2,
   Users,
   IndianRupee,
   ShieldCheck,
@@ -34,6 +35,9 @@ const Navbar = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [markingAllRead, setMarkingAllRead] = useState(false);
+  const [readingNotificationId, setReadingNotificationId] = useState("");
+  const [resettingDemo, setResettingDemo] = useState(false);
 
   const notifRef = useRef(null);
   const profileRef = useRef(null);
@@ -102,6 +106,39 @@ const Navbar = () => {
     setSearchOpen(false);
     setSearchQuery("");
     navigate(path);
+  };
+
+  const handleMarkAllRead = async () => {
+    if (markingAllRead || readingNotificationId) return;
+    setMarkingAllRead(true);
+    try {
+      await markAllNotificationsRead();
+    } finally {
+      setMarkingAllRead(false);
+    }
+  };
+
+  const handleNotificationClick = async (item) => {
+    if (markingAllRead || readingNotificationId) return;
+    setReadingNotificationId(item.id);
+    try {
+      await markNotificationRead(item.id);
+      setNotifOpen(false);
+      navigate(item.route);
+    } finally {
+      setReadingNotificationId("");
+    }
+  };
+
+  const handleResetDemo = async () => {
+    if (resettingDemo) return;
+    setResettingDemo(true);
+    try {
+      await resetDemoData();
+      setProfileOpen(false);
+    } finally {
+      setResettingDemo(false);
+    }
   };
 
   return (
@@ -174,11 +211,12 @@ const Navbar = () => {
                   {unreadCount > 0 && (
                     <button
                       type="button"
-                      onClick={markAllNotificationsRead}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-700"
+                      onClick={handleMarkAllRead}
+                      disabled={markingAllRead || Boolean(readingNotificationId)}
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-700 disabled:cursor-wait disabled:opacity-60"
                     >
-                      <CheckCheck size={14} />
-                      Mark all read
+                      {markingAllRead ? <Loader2 size={14} className="animate-spin" /> : <CheckCheck size={14} />}
+                      {markingAllRead ? "Marking..." : "Mark all read"}
                     </button>
                   )}
                 </div>
@@ -188,12 +226,9 @@ const Navbar = () => {
                     <button
                       key={item.id}
                       type="button"
-                      onClick={() => {
-                        markNotificationRead(item.id);
-                        setNotifOpen(false);
-                        navigate(item.route);
-                      }}
-                      className={`w-full px-4 py-3 text-left transition hover:bg-slate-50 ${
+                      onClick={() => handleNotificationClick(item)}
+                      disabled={Boolean(readingNotificationId) || markingAllRead}
+                      className={`w-full px-4 py-3 text-left transition hover:bg-slate-50 disabled:cursor-wait disabled:opacity-60 ${
                         item.unread ? "bg-indigo-50/40" : ""
                       }`}
                     >
@@ -201,7 +236,9 @@ const Navbar = () => {
                         <p className="text-xs font-semibold text-slate-900">
                           {item.title}
                         </p>
-                        {item.unread && (
+                        {readingNotificationId === item.id ? (
+                          <Loader2 size={14} className="mt-0.5 shrink-0 animate-spin text-indigo-600" />
+                        ) : item.unread && (
                           <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-indigo-600" />
                         )}
                       </div>
@@ -269,14 +306,12 @@ const Navbar = () => {
 
                 <button
                   type="button"
-                  onClick={() => {
-                    setProfileOpen(false);
-                    resetDemoData();
-                  }}
-                  className="flex w-full items-center gap-2.5 px-4 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50"
+                  onClick={handleResetDemo}
+                  disabled={resettingDemo}
+                  className="flex w-full items-center gap-2.5 px-4 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-wait disabled:opacity-60"
                 >
-                  <RotateCcw size={15} />
-                  Reset Demo Data
+                  {resettingDemo ? <Loader2 size={15} className="animate-spin" /> : <RotateCcw size={15} />}
+                  {resettingDemo ? "Resetting..." : "Reset Demo Data"}
                 </button>
 
                 <div className="my-1 border-t border-slate-100" />

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CheckCheck, LifeBuoy, MessageSquare, Search, Send } from 'lucide-react';
+import { CheckCheck, LifeBuoy, Loader2, MessageSquare, Search, Send } from 'lucide-react';
 import { superAdminApi } from '../services/api';
 import { useAdmin } from '../context/adminStore';
 import ThemedDropdown from '../components/ThemedDropdown';
@@ -115,7 +115,7 @@ const SupportTickets = () => {
   }, [selectedId]);
 
   const updateTicket = async (payload) => {
-    if (!selected) return;
+    if (!selected || saving) return;
     setSaving(true);
     setError('');
     try {
@@ -195,7 +195,7 @@ const SupportTickets = () => {
             <>
               <header className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 p-4 sm:p-5">
                 <div className="min-w-0"><p className="text-[10px] font-semibold text-indigo-600">{selected.code} · {selected.category}</p><h2 className="mt-1 text-base font-bold text-slate-900">{selected.subject}</h2><p className="mt-1 text-xs text-slate-500">{selected.ownerName}{selected.ownerEmail ? ` · ${selected.ownerEmail}` : ''}</p></div>
-                <label className="flex items-center gap-2 text-xs text-slate-500">Status<ThemedDropdown value={selected.status} disabled={saving} onChange={(event) => updateTicket({ status: event.target.value })} size="sm" className="min-w-[132px]" buttonClassName="bg-white font-semibold" aria-label="Ticket status">{FILTERS.slice(1).map((status) => <option key={status} value={status}>{status}</option>)}</ThemedDropdown></label>
+                <label className="flex items-center gap-2 text-xs text-slate-500">Status{saving && <Loader2 className="h-3.5 w-3.5 animate-spin text-indigo-600" />}<ThemedDropdown value={selected.status} disabled={saving} onChange={(event) => updateTicket({ status: event.target.value })} size="sm" className="min-w-[132px]" buttonClassName="bg-white font-semibold" aria-label="Ticket status">{FILTERS.slice(1).map((status) => <option key={status} value={status}>{status}</option>)}</ThemedDropdown></label>
               </header>
               <div className="flex-1 space-y-3 overflow-y-auto bg-slate-50/70 p-4 sm:p-5">
                 <div className="flex justify-center"><span className="rounded-full border border-slate-200 bg-white px-3 py-1 text-[10px] font-semibold text-slate-500 shadow-sm">{formatMessageDate(selected.createdAt)}</span></div>
@@ -221,7 +221,7 @@ const SupportTickets = () => {
               ) : (
                 <form onSubmit={(event) => { event.preventDefault(); if (reply.trim()) updateTicket({ message: reply }); }} className="flex gap-2 border-t border-slate-100 p-3 sm:p-4">
                   <input value={reply} onChange={(event) => setReply(event.target.value)} placeholder="Reply to the owner..." className="h-10 min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs outline-none focus:border-indigo-400" />
-                  <button type="submit" disabled={saving || !reply.trim()} className="inline-flex h-10 items-center gap-2 rounded-xl bg-indigo-600 px-3 text-xs font-semibold text-white disabled:opacity-50"><Send className="h-3.5 w-3.5" /><span className="hidden sm:inline">Send reply</span></button>
+                  <button type="submit" disabled={saving || !reply.trim()} className="inline-flex h-10 items-center gap-2 rounded-xl bg-indigo-600 px-3 text-xs font-semibold text-white disabled:opacity-50">{saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}<span className="hidden sm:inline">{saving ? 'Sending...' : 'Send reply'}</span></button>
                 </form>
               )}
             </>

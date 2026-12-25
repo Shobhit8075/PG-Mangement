@@ -1,11 +1,12 @@
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   Search,
   Download,
   Receipt,
   CheckCircle,
   RotateCcw,
+  Loader2,
 } from "lucide-react";
 import { useAdmin } from "../context/adminStore";
 import StatusBadge from "../components/StatusBadge";
@@ -25,6 +26,20 @@ const Payments = () => {
   const [statusFilter, setStatusFilter] = useState("All");
   const [typeFilter, setTypeFilter] = useState("All");
   const [invoicePayment, setInvoicePayment] = useState(null);
+  const [updatingPaymentId, setUpdatingPaymentId] = useState("");
+  const paymentUpdateInProgress = useRef(false);
+
+  const handlePaymentStatusUpdate = async (paymentId, status) => {
+    if (paymentUpdateInProgress.current) return;
+    paymentUpdateInProgress.current = true;
+    setUpdatingPaymentId(paymentId);
+    try {
+      await updatePaymentStatus(paymentId, status);
+    } finally {
+      paymentUpdateInProgress.current = false;
+      setUpdatingPaymentId("");
+    }
+  };
 
   const summary = useMemo(() => {
     const paid = payments
@@ -239,24 +254,26 @@ const Payments = () => {
                         {pay.status === "Pending" && (
                           <button
                             type="button"
-                            onClick={() => updatePaymentStatus(pay.id, "Paid")}
+                            disabled={Boolean(updatingPaymentId)}
+                            onClick={() => handlePaymentStatusUpdate(pay.id, "Paid")}
                             title="Mark Paid"
-                            className="rounded-lg p-1.5 text-emerald-600 hover:bg-emerald-50"
+                            aria-label={`Mark payment ${pay.invoiceNo} paid`}
+                            className="rounded-lg p-1.5 text-emerald-600 hover:bg-emerald-50 disabled:cursor-wait disabled:opacity-60"
                           >
-                            <CheckCircle size={16} />
+                            {updatingPaymentId === pay.id ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle size={16} />}
                           </button>
                         )}
 
                         {pay.status === "Paid" && (
                           <button
                             type="button"
-                            onClick={() =>
-                              updatePaymentStatus(pay.id, "Refunded")
-                            }
+                            disabled={Boolean(updatingPaymentId)}
+                            onClick={() => handlePaymentStatusUpdate(pay.id, "Refunded")}
                             title="Issue Refund"
-                            className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-rose-600"
+                            aria-label={`Refund payment ${pay.invoiceNo}`}
+                            className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-rose-600 disabled:cursor-wait disabled:opacity-60"
                           >
-                            <RotateCcw size={15} />
+                            {updatingPaymentId === pay.id ? <Loader2 size={15} className="animate-spin" /> : <RotateCcw size={15} />}
                           </button>
                         )}
                       </div>

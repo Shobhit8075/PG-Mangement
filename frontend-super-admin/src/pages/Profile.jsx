@@ -6,6 +6,7 @@ import {
   Save,
   ShieldCheck,
   UserRound,
+  Loader2,
 } from "lucide-react";
 import { useAdmin } from "../context/adminStore";
 import StatusBadge from "../components/StatusBadge";
@@ -30,13 +31,18 @@ const Profile = () => {
     event.preventDefault();
     if (!currentUser || !form.name.trim() || !form.email.trim()) return;
 
+    if (saving) return;
     setSaving(true);
-    const saved = await updateMyProfile({
-      name: form.name.trim(),
-      email: form.email.trim().toLowerCase(),
-      phone: form.phone.trim(),
-    });
-    setSaving(false);
+    let saved;
+    try {
+      saved = await updateMyProfile({
+        name: form.name.trim(),
+        email: form.email.trim().toLowerCase(),
+        phone: form.phone.trim(),
+      });
+    } finally {
+      setSaving(false);
+    }
     if (saved) {
       setForm((previous) => ({
         ...previous,
@@ -58,9 +64,14 @@ const Profile = () => {
       return;
     }
 
+    if (changingPassword) return;
     setChangingPassword(true);
-    const changed = await changeMyPassword(passwordForm);
-    setChangingPassword(false);
+    let changed;
+    try {
+      changed = await changeMyPassword(passwordForm);
+    } finally {
+      setChangingPassword(false);
+    }
     if (changed) {
       setPasswordForm({
         currentPassword: "",
@@ -215,7 +226,7 @@ const Profile = () => {
               disabled={saving}
               className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-wait disabled:opacity-60"
             >
-              <Save size={16} />
+              {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
               {saving ? "Saving..." : "Save Profile"}
             </button>
           </div>
@@ -345,7 +356,7 @@ const Profile = () => {
             disabled={!apiConnected || changingPassword}
             className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            <KeyRound size={16} />
+            {changingPassword ? <Loader2 size={16} className="animate-spin" /> : <KeyRound size={16} />}
             {changingPassword ? "Changing..." : "Update Password"}
           </button>
         </div>
