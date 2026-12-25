@@ -809,8 +809,22 @@ export const AdminProvider = ({ children }) => {
           const res = await superAdminApi.updateSubscription(id, patch);
           if (res.data?.data) {
             setSubscriptions((prev) =>
-              prev.map((s) => (s.id === id ? res.data.data : s))
+              res.data.previousSubscription
+                ? [
+                    res.data.data,
+                    ...prev.map((s) =>
+                      s.id === id ? res.data.previousSubscription : s
+                    ),
+                  ]
+                : prev.map((s) => (s.id === id ? res.data.data : s))
             );
+            if (res.data.owner) {
+              setOwners((prev) =>
+                prev.map((owner) =>
+                  owner.id === res.data.owner.id ? res.data.owner : owner
+                )
+              );
+            }
             if (Array.isArray(res.data.payments) && res.data.payments.length) {
               setPayments((prev) => [...res.data.payments, ...prev]);
             }
@@ -826,6 +840,61 @@ export const AdminProvider = ({ children }) => {
           "error"
         );
         return false;
+      }
+
+      const selectedTemplateId = patch.templateId || patch.planId;
+      if (selectedTemplateId) {
+        const template = subscriptionTemplates.find(
+          (item) => item.id === selectedTemplateId
+        );
+        if (!template) {
+          addToast("Select a valid subscription plan", "error");
+          return false;
+        }
+        const owner = owners.find((item) => item.id === subscription.ownerId);
+        if (!owner) {
+          addToast("Owner not found for this subscription", "error");
+          return false;
+        }
+        const replacement = makeSubscriptionFromTemplate(
+          owner,
+          template,
+          patch.autoRenew ?? subscription.autoRenew,
+          patch.paymentMode,
+          patch.paymentMode === "Free" ? 0 : Number(template.amount)
+        );
+        setSubscriptions((prev) => [
+          replacement,
+          ...prev.map((item) =>
+            item.id === id ? { ...item, status: "Cancelled" } : item
+          ),
+        ]);
+        setOwners((prev) =>
+          prev.map((item) =>
+            item.id === subscription.ownerId
+              ? {
+                  ...item,
+                  planId: template.id,
+                  planName: template.name,
+                  monthlySpend:
+                    patch.paymentMode === "Free" ? 0 : getMonthlySpend(template),
+                }
+              : item
+          )
+        );
+        const newPayments = makeSubscriptionPayments(
+          owner,
+          replacement.amount,
+          patch.paymentMode,
+          patch.partialPaidAmount,
+          patch.method,
+          settings.gstRate
+        );
+        if (newPayments.length) {
+          setPayments((prev) => [...newPayments, ...prev]);
+        }
+        addToast("Subscription updated");
+        return true;
       }
 
       setSubscriptions((prev) =>

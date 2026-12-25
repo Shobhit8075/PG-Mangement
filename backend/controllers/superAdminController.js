@@ -962,7 +962,6 @@ exports.updateSubscription = asyncHandler(async (req, res) => {
     });
   }
 
-  const previousSubscription = sub.toObject();
   const owner = await findDoc(Owner, sub.ownerId);
   if (!owner) {
     return res.status(404).json({ success: false, message: "Owner not found" });
@@ -977,6 +976,7 @@ exports.updateSubscription = asyncHandler(async (req, res) => {
       message: "This free plan has already been redeemed by this owner",
     });
   }
+  const previousSubscription = sub.toObject();
   const previousOwnerPlan = owner
     ? {
         planId: owner.planId,
@@ -984,58 +984,32 @@ exports.updateSubscription = asyncHandler(async (req, res) => {
         monthlySpend: owner.monthlySpend,
       }
     : null;
-  const start = new Date();
-  const renewal = new Date(start);
-  renewal.setDate(renewal.getDate() + template.durationDays);
-  Object.assign(sub, updates);
-  sub.planId = template.code || String(template._id);
-  sub.templateId = sub.planId;
-  sub.planName = template.name;
-  sub.cycle = template.cycle;
-  sub.durationDays = template.durationDays;
-  sub.amount = amount;
-  sub.paymentMode = resolvedPaymentMode;
-  sub.status = template.cycle === "Free Trial" ? "Trial" : "Active";
-  sub.startDate = start.toISOString().slice(0, 10);
-  sub.renewalDate = renewal.toISOString().slice(0, 10);
-  sub.autoRenew =
-    template.cycle === "Free Trial" || resolvedPaymentMode === "Free"
-      ? false
-      : Boolean(sub.autoRenew);
-
+  let replacementSubscription = null;
   let payments = [];
   try {
+    sub.status = "Cancelled";
     await sub.save();
-    if (owner) {
-      owner.planId = sub.planId;
-      owner.planName = template.name;
-      owner.monthlySpend =
-        resolvedPaymentMode === "Free"
-          ? 0
-          : template.cycle === "Yearly"
-            ? amount / 12
-            : template.cycle === "Weekly"
-              ? (amount * 30) / 7
-              : template.cycle === "Custom Day"
-                ? (amount * 30) / template.durationDays
-                : template.cycle === "Free Trial"
-                  ? 0
-                  : amount;
-      await owner.save();
-      payments = await createSubscriptionPayments(
-        owner,
-        amount,
-        resolvedPaymentMode,
-        resolvedPartialPaidAmount,
-        method
-      );
-    }
+    replacementSubscription = await createSubscriptionFromTemplate(
+      owner,
+      template,
+      sub.autoRenew,
+      resolvedPaymentMode,
+      amount
+    );
+    payments = await createSubscriptionPayments(
+      owner,
+      amount,
+      resolvedPaymentMode,
+      resolvedPartialPaidAmount,
+      method
+    );
   } catch (err) {
     if (payments.length) {
       await Payment.deleteMany({
         _id: { $in: payments.map((payment) => payment._id) },
       });
     }
+    if (replacementSubscription) await replacementSubscription.deleteOne();
     sub.set(previousSubscription);
     await sub.save();
     if (owner && previousOwnerPlan) {
@@ -1047,7 +1021,9 @@ exports.updateSubscription = asyncHandler(async (req, res) => {
 
   return res.status(200).json({
     success: true,
-    data: sub.toJSON(),
+    data: replacementSubscription.toJSON(),
+    previousSubscription: sub.toJSON(),
+    owner: owner.toJSON(),
     payments: payments.map((payment) => payment.toJSON()),
   });
 });

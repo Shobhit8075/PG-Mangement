@@ -936,7 +936,7 @@ const Owners = () => {
               ? "Add days to the current plan. Expired plans extend from today."
               : subscriptionAction === "add"
                 ? "Choose an active template to assign a subscription to this owner."
-              : "The current subscription will be updated; no duplicate record will be created."
+                : "The current plan will be saved in subscription history and the new plan will start today."
           }
           maxWidth="max-w-xl"
         >
