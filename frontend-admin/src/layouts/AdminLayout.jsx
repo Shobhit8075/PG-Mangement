@@ -43,6 +43,9 @@ const AdminLayout = () => {
   const [addSheetOpen, setAddSheetOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
   const [planActive, setPlanActive] = useState(null);
+  const fallbackPlanActive = Boolean(
+    admin?.subscription && ['Active', 'Trial'].includes(admin.subscription.status)
+  );
   useEffect(() => {
     let active = true;
     const refreshPlanStatus = () => {
@@ -53,7 +56,7 @@ const AdminLayout = () => {
           setPlanActive(Boolean(current && ['Active', 'Trial'].includes(current.status)));
         })
         .catch(() => {
-          if (active) setPlanActive(Boolean(admin?.subscription && ['Active', 'Trial'].includes(admin.subscription.status)));
+          if (active) setPlanActive(fallbackPlanActive);
         });
     };
     refreshPlanStatus();
@@ -64,7 +67,7 @@ const AdminLayout = () => {
       window.removeEventListener('focus', refreshPlanStatus);
       window.clearInterval(refreshTimer);
     };
-  }, [admin?.subscription?.id, admin?.subscription?.status, location.pathname]);
+  }, [fallbackPlanActive, location.pathname]);
 
   useEffect(() => {
     let active = true;

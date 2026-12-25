@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import {
   Crown,
   ChevronRight,
@@ -32,31 +32,21 @@ const PROFILE_NAVIGATION = [
   { to: '/support', label: 'Help & Support', description: 'Raise and track support tokens', icon: CircleHelp, tone: 'bg-sky-100 text-sky-600' },
 ];
 
-const formatCurrency = (val) => `₹${Number(val || 0).toLocaleString('en-IN')}`;
+const makeProfileForm = (admin) => ({
+  name: admin?.name || '',
+  phone: admin?.phone || '',
+  address: admin?.address || '',
+  city: admin?.city || '',
+  gstin: admin?.gstin || '',
+});
 
 const Profile = () => {
   const { admin, logout, setAdmin } = useAuth();
   const { t } = useLanguage();
 
-  const [profileForm, setProfileForm] = useState({
-    name: admin?.name || '',
-    phone: admin?.phone || '',
-    address: admin?.address || '',
-    city: admin?.city || '',
-    gstin: admin?.gstin || '',
-  });
+  const [profileForm, setProfileForm] = useState(() => makeProfileForm(admin));
   const [editingProfile, setEditingProfile] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
-
-  useEffect(() => {
-    setProfileForm({
-      name: admin?.name || '',
-      phone: admin?.phone || '',
-      address: admin?.address || '',
-      city: admin?.city || '',
-      gstin: admin?.gstin || '',
-    });
-  }, [admin]);
 
   const [passwordForm, setPasswordForm] = useState({
     currentPassword: '',
@@ -69,6 +59,13 @@ const Profile = () => {
   const [error, setError] = useState('');
 
   const subscription = admin?.subscription || null;
+
+  const handleEditProfile = () => {
+    setProfileForm(makeProfileForm(admin));
+    setError('');
+    setToast('');
+    setEditingProfile(true);
+  };
 
   const handleSaveProfile = async (e) => {
     e.preventDefault();
@@ -117,6 +114,17 @@ const Profile = () => {
         </p>
       </div>
 
+      {error && (
+        <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700">
+          {t(error)}
+        </div>
+      )}
+      {toast && (
+        <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-700">
+          {t(toast)}
+        </div>
+      )}
+
       {/* Account overview */}
       <section className="rounded-2xl border border-slate-200 bg-white p-5">
         <div className="flex items-center gap-3.5">
@@ -136,7 +144,7 @@ const Profile = () => {
           </div>
           <button
             type="button"
-            onClick={() => setEditingProfile(true)}
+            onClick={handleEditProfile}
             className="ml-auto shrink-0 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100"
           >
             {t('Edit')}
@@ -181,7 +189,7 @@ const Profile = () => {
                 </div>
               </div>
               <div className="flex gap-2">
-                <button type="button" disabled={savingProfile} onClick={() => { setProfileForm({ name: admin?.name || '', phone: admin?.phone || '', address: admin?.address || '', city: admin?.city || '', gstin: admin?.gstin || '' }); setEditingProfile(false); }} className="h-10 flex-1 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-600 transition hover:bg-slate-50 disabled:opacity-60">{t('Cancel')}</button>
+                <button type="button" disabled={savingProfile} onClick={() => { setProfileForm(makeProfileForm(admin)); setEditingProfile(false); }} className="h-10 flex-1 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-600 transition hover:bg-slate-50 disabled:opacity-60">{t('Cancel')}</button>
                 <button type="submit" disabled={savingProfile} className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-indigo-600 text-xs font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-60"><Save className="h-3.5 w-3.5" />{savingProfile ? t('Saving...') : t('Save Details')}</button>
               </div>
             </form>

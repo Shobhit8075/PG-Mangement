@@ -18,8 +18,6 @@ const Rooms = () => {
   const [rooms, setRooms] = useState([]);
   const [roomTypes, setRoomTypes] = useState(DEFAULT_ROOM_TYPES);
   const [facilities, setFacilities] = useState([]);
-  const [customRoomTypes, setCustomRoomTypes] = useState([]);
-  const [customFacilities, setCustomFacilities] = useState([]);
   const [pgFilter, setPgFilter] = useState('All');
   const [availabilityFilter, setAvailabilityFilter] = useState('all');
   const [search, setSearch] = useState('');
@@ -54,8 +52,6 @@ const Rooms = () => {
           setRoomTypes(fetchedTypes);
         }
         setFacilities(facRes.data?.data?.facilities || []);
-        setCustomRoomTypes(typesRes.data?.data?.customRoomTypes || []);
-        setCustomFacilities(facRes.data?.data?.customFacilities || []);
         setError('');
       })
       .catch((err) => {
@@ -343,9 +339,7 @@ const Rooms = () => {
           facilities={facilities}
           onCatalogChange={(data) => {
             if (Array.isArray(data.roomTypes)) setRoomTypes(data.roomTypes);
-            if (Array.isArray(data.customRoomTypes)) setCustomRoomTypes(data.customRoomTypes);
             if (Array.isArray(data.facilities)) setFacilities(data.facilities);
-            if (Array.isArray(data.customFacilities)) setCustomFacilities(data.customFacilities);
           }}
           onClose={() => setCatalogOpen(false)}
         />

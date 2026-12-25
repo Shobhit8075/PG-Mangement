@@ -32,7 +32,6 @@ const PGRooms = () => {
   const { idOrSlug } = useParams();
   const navigate = useNavigate();
 
-  const [pg, setPg] = useState(null);
   const [rooms, setRooms] = useState([]);
   const [roomTypes, setRoomTypes] = useState(DEFAULT_ROOM_TYPES);
   const [facilities, setFacilities] = useState([]);
@@ -63,7 +62,6 @@ const PGRooms = () => {
             ? fetchedTypes
             : DEFAULT_ROOM_TYPES;
 
-        setPg(roomsRes.data?.data?.pg || null);
         setRooms(roomsRes.data?.data?.rooms || []);
         setRoomTypes(validTypes);
         setFacilities(facRes.data?.data?.facilities || []);
