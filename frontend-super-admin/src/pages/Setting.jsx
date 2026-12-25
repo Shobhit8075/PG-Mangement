@@ -1,10 +1,9 @@
 import { useState } from "react";
-import { Save, RotateCcw, Shield, CreditCard, Bell, Building2 } from "lucide-react";
+import { Save, RotateCcw, Shield, Bell, Building2 } from "lucide-react";
 import { useAdmin } from "../context/adminStore";
 
 const TABS = [
   { id: "general", label: "General", icon: Building2 },
-  { id: "billing", label: "Billing & Tax", icon: CreditCard },
   { id: "notifications", label: "Alerts", icon: Bell },
   { id: "security", label: "Security", icon: Shield },
 ];
@@ -140,72 +139,6 @@ const Setting = () => {
           </div>
         )}
 
-        {activeTab === "billing" && (
-          <div className="space-y-5">
-            <div>
-              <h3 className="text-base font-bold text-slate-900">
-                Billing, GST & Payment Gateways
-              </h3>
-              <p className="text-xs text-slate-500">
-                Configure tax rates, trial duration, and online payment processors
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  GST Rate (%)
-                </label>
-                <input
-                  type="number"
-                  min={0}
-                  max={28}
-                  value={form.gstRate}
-                  onChange={(e) =>
-                    setForm({ ...form, gstRate: e.target.value })
-                  }
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-indigo-500"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  Default Trial (Days)
-                </label>
-                <input
-                  type="number"
-                  min={0}
-                  value={form.defaultTrialDays}
-                  onChange={(e) =>
-                    setForm({ ...form, defaultTrialDays: e.target.value })
-                  }
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-indigo-500"
-                />
-              </div>
-            </div>
-
-            <div className="space-y-3 border-t border-slate-100 pt-4">
-              <label className="flex items-center justify-between rounded-xl border border-slate-200 p-3.5">
-                <div>
-                  <p className="text-sm font-semibold text-slate-900">
-                    UPI AutoPay Recurring Billing
-                  </p>
-                  <p className="text-xs text-slate-500">
-                    Automatically charge monthly subscription renewals via UPI e-mandate
-                  </p>
-                </div>
-                <input
-                  type="checkbox"
-                  checked={form.upiAutoPayEnabled}
-                  onChange={(e) =>
-                    setForm({ ...form, upiAutoPayEnabled: e.target.checked })
-                  }
-                  className="h-4 w-4 rounded text-indigo-600"
-                />
-              </label>
-            </div>
-          </div>
-        )}
-
         {activeTab === "notifications" && (
           <div className="space-y-4">
             <div>
@@ -292,25 +225,6 @@ const Setting = () => {
                 />
               </div>
             </div>
-
-            <label className="flex items-center justify-between rounded-xl border border-slate-200 p-3.5">
-              <div>
-                <p className="text-sm font-semibold text-slate-900">
-                  Enforce Two-Factor Authentication (2FA)
-                </p>
-                <p className="text-xs text-slate-500">
-                  Require OTP verification for all Super Admin & Finance logins
-                </p>
-              </div>
-              <input
-                type="checkbox"
-                checked={form.twoFactorEnabled}
-                onChange={(e) =>
-                  setForm({ ...form, twoFactorEnabled: e.target.checked })
-                }
-                className="h-4 w-4 rounded text-indigo-600"
-              />
-            </label>
 
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
               <div>
