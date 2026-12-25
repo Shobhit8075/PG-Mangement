@@ -205,7 +205,7 @@ const PGCard = ({ pg, onSelect, onOpenQr, onOpenForm }) => {
             </h3>
             {pg.type && (
               <span className="shrink-0 rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold text-indigo-700">
-                {t(pg.type)}
+                {t(pg.type === 'Co-living' ? 'Boys & Girls Both' : pg.type)}
               </span>
             )}
           </div>

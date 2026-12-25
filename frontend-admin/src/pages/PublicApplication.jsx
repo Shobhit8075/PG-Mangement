@@ -251,9 +251,7 @@ const PublicApplication = () => {
       if (aadhaarFront) payload.append('aadhaarFront', aadhaarFront);
       if (aadhaarBack) payload.append('aadhaarBack', aadhaarBack);
 
-      const res = await api.post(`/applications/public/${encodeURIComponent(slug)}`, payload, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      });
+      const res = await api.post(`/applications/public/${encodeURIComponent(slug)}`, payload);
 
       if (isAdminFlow) {
         navigate(returnTo, {
