@@ -51,9 +51,8 @@ router.get("/support-tickets", supportCtrl.getAllTickets);
 router.patch("/support-tickets/:id/read", supportCtrl.markAdminTicketRead);
 router.patch("/support-tickets/:id", supportCtrl.updateTicket);
 
-// Settings & Demo Reset
+// Settings
 router.get("/settings", ctrl.getSettings);
 router.put("/settings", ctrl.updateSettings);
-router.post("/reset-demo", ctrl.resetDemo);
 
 module.exports = router;

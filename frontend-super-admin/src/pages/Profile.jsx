@@ -12,7 +12,7 @@ import { useAdmin } from "../context/adminStore";
 import StatusBadge from "../components/StatusBadge";
 
 const Profile = () => {
-  const { currentUser, updateMyProfile, changeMyPassword, addToast, apiConnected } =
+  const { currentUser, updateMyProfile, changeMyPassword, addToast } =
     useAdmin();
   const [form, setForm] = useState(() => ({
     name: currentUser?.name || "",
@@ -255,11 +255,6 @@ const Profile = () => {
               account protected.
             </p>
           </div>
-          {!apiConnected && (
-            <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-800">
-              Connect to Live DB to change your password.
-            </p>
-          )}
         </aside>
       </div>
 
@@ -353,7 +348,7 @@ const Profile = () => {
         <div className="mt-7 flex justify-end border-t border-slate-100 pt-5">
           <button
             type="submit"
-            disabled={!apiConnected || changingPassword}
+            disabled={changingPassword}
             className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {changingPassword ? <Loader2 size={16} className="animate-spin" /> : <KeyRound size={16} />}

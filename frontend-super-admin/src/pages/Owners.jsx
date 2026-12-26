@@ -39,7 +39,6 @@ const EMPTY_FORM = {
   paymentMode: "Paid",
   partialPaidAmount: "",
   status: "Active",
-  gstin: "",
   notes: "",
 };
 
@@ -228,7 +227,6 @@ const Owners = () => {
       phone: owner.phone,
       address: owner.address || owner.city || "",
       status: owner.status,
-      gstin: owner.gstin || "",
       notes: owner.notes || "",
     });
     setModalOpen(true);
@@ -276,7 +274,6 @@ const Owners = () => {
             phone: form.phone.trim(),
             address: form.address.trim(),
             status: form.status,
-            gstin: form.gstin.trim(),
             notes: form.notes.trim(),
           })
         : addOwner({
@@ -408,10 +405,6 @@ const Owners = () => {
         method: subscriptionPaymentMethod,
         startDate: startDate.toISOString().slice(0, 10),
         renewalDate: renewalDate.toISOString().slice(0, 10),
-        autoRenew:
-          template.cycle === "Free Trial" || paymentMode === "Free"
-            ? false
-            : subscription.autoRenew,
       })
     );
     if (saved) setSubscriptionAction(null);
@@ -438,6 +431,88 @@ const Owners = () => {
   };
 
   if (selectedOwner) {
+    const subById = new Map(
+      selectedOwnerSubscriptions.map((sub) => [sub.id, sub])
+    );
+    const matchedSubIds = new Set();
+    const billingHistoryRows = [];
+
+    for (const payment of selectedOwnerPayments) {
+      let linkedSub = payment.subscriptionId
+        ? subById.get(payment.subscriptionId) || null
+        : null;
+
+      if (!linkedSub && payment.type === "Subscription") {
+        linkedSub =
+          selectedOwnerSubscriptions.find(
+            (sub) =>
+              (!sub.startDate || !payment.date || sub.startDate <= payment.date) &&
+              Number(sub.amount) === Number(payment.amount)
+          ) ||
+          selectedOwnerSubscriptions.find(
+            (sub) =>
+              !sub.startDate || !payment.date || sub.startDate <= payment.date
+          ) ||
+          null;
+      }
+
+      if (linkedSub) {
+        matchedSubIds.add(linkedSub.id);
+      }
+
+      const planLabel =
+        linkedSub?.planName || payment.planName || payment.type || "Subscription";
+      const planMetaParts = [];
+      if (linkedSub) {
+        planMetaParts.push(
+          linkedSub.durationDays
+            ? `${linkedSub.cycle} · ${linkedSub.durationDays} days`
+            : linkedSub.cycle
+        );
+      } else if (payment.pgName) {
+        planMetaParts.push(payment.pgName);
+      }
+      if (payment.method) {
+        planMetaParts.push(payment.method);
+      }
+
+      billingHistoryRows.push({
+        id: payment.id,
+        planName: planLabel,
+        planMeta: planMetaParts.join(" · "),
+        amount: payment.amount,
+        date: payment.date,
+        status: payment.status,
+        ref: payment.invoiceNo || payment.id,
+        subRef: linkedSub?.id || payment.subscriptionId || "",
+        payment,
+      });
+    }
+
+    for (const sub of selectedOwnerSubscriptions) {
+      if (matchedSubIds.has(sub.id)) continue;
+      billingHistoryRows.push({
+        id: sub.id,
+        planName: sub.planName,
+        planMeta: [
+          sub.durationDays ? `${sub.cycle} · ${sub.durationDays} days` : sub.cycle,
+          sub.paymentMode || "Complimentary",
+        ]
+          .filter(Boolean)
+          .join(" · "),
+        amount: sub.amount,
+        date: sub.startDate,
+        status: sub.status,
+        ref: sub.id,
+        subRef: sub.id,
+        payment: null,
+      });
+    }
+
+    billingHistoryRows.sort((a, b) =>
+      String(b.date || "").localeCompare(String(a.date || ""))
+    );
+
     const paidTotal = selectedOwnerPayments
       .filter((payment) => payment.status === "Paid")
       .reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
@@ -536,15 +611,9 @@ const Owners = () => {
           </div>
         </section>
 
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           {[
             ["Linked PGs", selectedOwnerPgs.length, Building2, "text-indigo-600"],
-            [
-              "Subscriptions",
-              selectedOwnerSubscriptions.length,
-              CreditCard,
-              "text-violet-600",
-            ],
             [
               "Transactions",
               selectedOwnerPayments.length,
@@ -577,7 +646,6 @@ const Owners = () => {
                 ["Phone", selectedOwner.phone || "Not provided", Phone],
                 ["Address", selectedOwner.address || selectedOwner.city || "Not provided", MapPin],
                 ["Joined", formatDate(selectedOwner.joinedAt), CalendarDays],
-                ["GSTIN", selectedOwner.gstin || "Not provided", ReceiptText],
                 ["PG count", selectedOwner.pgCount ?? selectedOwnerPgs.length, Building2],
               ].map(([label, value, Icon]) => (
                 <div
@@ -681,19 +749,7 @@ const Owners = () => {
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <StatusBadge status={selectedOwnerCurrentSubscription.status} />
-                    <span
-                      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                        selectedOwnerCurrentSubscription.autoRenew
-                          ? "bg-indigo-50 text-indigo-700"
-                          : "bg-slate-100 text-slate-600"
-                      }`}
-                    >
-                      Auto-Renew:{" "}
-                      {selectedOwnerCurrentSubscription.autoRenew ? "Enabled" : "Off"}
-                    </span>
-                  </div>
+                  <StatusBadge status={selectedOwnerCurrentSubscription.status} />
                   <span className="text-xs font-semibold text-slate-600">
                     Payment: {selectedOwnerCurrentSubscription.paymentMode || "Not recorded"}
                   </span>
@@ -776,143 +832,72 @@ const Owners = () => {
           <div className="mb-4 flex items-center justify-between gap-3">
             <div>
               <h2 className="text-base font-bold text-slate-900">
-                Subscription History
+                Billing History
               </h2>
               <p className="mt-1 text-xs text-slate-500">
-                Plans and billing periods assigned to this owner
-              </p>
-            </div>
-            <CreditCard size={18} className="text-slate-400" />
-          </div>
-          {selectedOwnerSubscriptions.length === 0 ? (
-            <p className="rounded-xl border border-dashed border-slate-200 p-5 text-center text-sm text-slate-500">
-              No subscription history available.
-            </p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[760px] text-left">
-                <thead className="bg-slate-50 text-xs font-semibold uppercase text-slate-500">
-                  <tr>
-                    <th className="px-4 py-3">Plan</th>
-                    <th className="px-4 py-3">Billing</th>
-                    <th className="px-4 py-3">Amount</th>
-                    <th className="px-4 py-3">Start date</th>
-                    <th className="px-4 py-3">Renewal date</th>
-                    <th className="px-4 py-3">Auto-Renew</th>
-                    <th className="px-4 py-3">Status</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {selectedOwnerSubscriptions.map((subscription) => (
-                    <tr key={subscription.id}>
-                      <td className="px-4 py-3 text-sm font-semibold text-slate-800">
-                        {subscription.planName}
-                      </td>
-                      <td className="px-4 py-3 text-sm text-slate-600">
-                        {subscription.cycle}
-                        {subscription.durationDays
-                          ? ` · ${subscription.durationDays} days`
-                          : ""}
-                      </td>
-                      <td className="px-4 py-3 text-sm font-semibold text-slate-800">
-                        {formatINR(subscription.amount)}
-                      </td>
-                      <td className="px-4 py-3 text-sm text-slate-600">
-                        {formatDate(subscription.startDate)}
-                      </td>
-                      <td className="px-4 py-3 text-sm text-slate-600">
-                        {formatDate(subscription.renewalDate)}
-                      </td>
-                      <td className="px-4 py-3">
-                        <span
-                          className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                            subscription.autoRenew
-                              ? "bg-indigo-50 text-indigo-700"
-                              : "bg-slate-100 text-slate-500"
-                          }`}
-                        >
-                          {subscription.autoRenew ? "Enabled" : "Off"}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3">
-                        <StatusBadge status={subscription.status} />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
-
-        <section className="rounded-2xl border border-slate-200 bg-white p-5">
-          <div className="mb-4 flex items-center justify-between gap-3">
-            <div>
-              <h2 className="text-base font-bold text-slate-900">
-                Transaction History
-              </h2>
-              <p className="mt-1 text-xs text-slate-500">
-                Payments and invoices associated with this owner
+                Subscriptions and linked payment records for this owner
               </p>
             </div>
             <ReceiptText size={18} className="text-slate-400" />
           </div>
-          {selectedOwnerPayments.length === 0 ? (
+          {billingHistoryRows.length === 0 ? (
             <p className="rounded-xl border border-dashed border-slate-200 p-5 text-center text-sm text-slate-500">
-              No transactions found for this owner.
+              No billing history available for this owner.
             </p>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[820px] text-left">
+              <table className="w-full min-w-[600px] text-left">
                 <thead className="bg-slate-50 text-xs font-semibold uppercase text-slate-500">
                   <tr>
-                    <th className="px-4 py-3">Invoice</th>
-                    <th className="px-4 py-3">Type / PG</th>
-                    <th className="px-4 py-3">Method</th>
-                    <th className="px-4 py-3">Amount</th>
-                    <th className="px-4 py-3">GST</th>
-                    <th className="px-4 py-3">Date</th>
-                    <th className="px-4 py-3">Status</th>
-                    <th className="px-4 py-3 text-right">Invoice</th>
+                    <th className="px-3 py-3 sm:px-4">Plan</th>
+                    <th className="px-3 py-3 sm:px-4">Amount</th>
+                    <th className="px-3 py-3 sm:px-4">Date</th>
+                    <th className="px-3 py-3 sm:px-4">Status</th>
+                    <th className="px-3 py-3 text-right sm:px-4">Invoice / Ref</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {selectedOwnerPayments.map((payment) => (
-                    <tr key={payment.id}>
-                      <td className="px-4 py-3 text-sm font-semibold text-slate-800">
-                        {payment.invoiceNo || payment.id}
-                      </td>
-                      <td className="px-4 py-3">
-                        <p className="text-sm font-medium text-slate-800">
-                          {payment.type}
+                  {billingHistoryRows.map((row) => (
+                    <tr key={row.id} className="hover:bg-slate-50/70">
+                      <td className="px-3 py-3 sm:px-4">
+                        <p className="text-sm font-semibold text-slate-800">
+                          {row.planName}
                         </p>
-                        <p className="text-xs text-slate-500">{payment.pgName}</p>
+                        {row.planMeta && (
+                          <p className="mt-0.5 text-xs text-slate-500">
+                            {row.planMeta}
+                          </p>
+                        )}
                       </td>
-                      <td className="px-4 py-3 text-sm text-slate-600">
-                        {payment.method || "—"}
+                      <td className="px-3 py-3 text-sm font-semibold text-slate-800 sm:px-4">
+                        {formatINR(row.amount)}
                       </td>
-                      <td className="px-4 py-3 text-sm font-semibold text-slate-800">
-                        {formatINR(payment.amount)}
+                      <td className="px-3 py-3 text-sm text-slate-600 sm:px-4">
+                        {formatDate(row.date)}
                       </td>
-                      <td className="px-4 py-3 text-sm text-slate-600">
-                        {formatINR(payment.gstAmount)}
+                      <td className="px-3 py-3 sm:px-4">
+                        <StatusBadge status={row.status} />
                       </td>
-                      <td className="px-4 py-3 text-sm text-slate-600">
-                        {formatDate(payment.date)}
-                      </td>
-                      <td className="px-4 py-3">
-                        <StatusBadge status={payment.status} />
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        <button
-                          type="button"
-                          onClick={() => setInvoicePayment(payment)}
-                          title="Print invoice"
-                          aria-label={`Print invoice ${payment.invoiceNo || payment.id}`}
-                          className="rounded-lg p-1.5 text-slate-500 transition hover:bg-indigo-50 hover:text-indigo-600"
-                        >
-                          <Printer size={16} />
-                        </button>
+                      <td className="px-3 py-3 text-right sm:px-4">
+                        <div className="flex items-center justify-end gap-2">
+                          <span
+                            className="max-w-[130px] truncate text-xs font-medium text-slate-500"
+                            title={row.ref}
+                          >
+                            {row.ref}
+                          </span>
+                          {row.payment && (
+                            <button
+                              type="button"
+                              onClick={() => setInvoicePayment(row.payment)}
+                              aria-label={`View invoice ${row.ref}`}
+                              className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 transition hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700"
+                            >
+                              <Printer size={13} />
+                              <span>Invoice</span>
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -1479,10 +1464,10 @@ const Owners = () => {
                   </h2>
                   <p className="text-xs text-slate-500">
                     {!editingId && selectedTemplate
-                      ? `Plan total: ${formatINR(selectedTemplate.amount)} · Choose payment mode and optional billing details.`
+                      ? `Plan total: ${formatINR(selectedTemplate.amount)} · Choose payment mode and optional notes.`
                       : !editingId
-                        ? "Optional GSTIN and onboarding notes. Select a plan above to record payment."
-                        : "Optional GSTIN and private onboarding notes."}
+                        ? "Optional onboarding notes. Select a plan above to record payment."
+                        : "Optional private onboarding notes."}
                   </p>
                 </div>
               </div>
@@ -1549,20 +1534,7 @@ const Owners = () => {
               </div>
             )}
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <label htmlFor="owner-gstin" className="mb-1.5 block text-xs font-semibold text-slate-700">
-                  GSTIN <span className="font-normal text-slate-400">Optional</span>
-                </label>
-                <input
-                  id="owner-gstin"
-                  type="text"
-                  value={form.gstin}
-                  onChange={(e) => setForm({ ...form, gstin: e.target.value })}
-                  placeholder="29ABCDE1234F1Z5"
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none transition focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-100"
-                />
-              </div>
+            <div className="grid grid-cols-1 gap-4">
               <div>
                 <label
                   htmlFor="owner-notes"
@@ -1571,12 +1543,12 @@ const Owners = () => {
                   Internal Notes{" "}
                   <span className="font-normal text-slate-400">Optional</span>
                 </label>
-                <input
+                <textarea
                   id="owner-notes"
                   rows={2}
                   value={form.notes}
                   onChange={(e) => setForm({ ...form, notes: e.target.value })}
-                  placeholder="Add private onboarding notes..."
+                  placeholder="Add Remark if Any"
                   className="w-full resize-y rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none transition focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-100"
                 />
               </div>

@@ -12,8 +12,7 @@ import StatusBadge from "../components/StatusBadge";
 import RevenueChart from "../components/RevenueChart";
 import DonutChart from "../components/DonutChart";
 import ThemedDropdown from "../components/ThemedDropdown";
-import { revenueSeries7Months, revenueSeriesYear } from "../data/mockData";
-import { formatINR } from "../utils/formatters";
+import { buildRevenueSeries, formatINR } from "../utils/formatters";
 
 const Dashboard = () => {
   const navigate = useNavigate();
@@ -69,8 +68,11 @@ const Dashboard = () => {
     };
   }, [subscriptions]);
 
-  const chartData =
-    timeframe === "1y" ? revenueSeriesYear : revenueSeries7Months;
+  const chartData = useMemo(
+    () =>
+      buildRevenueSeries(payments, subscriptions, timeframe === "1y" ? 12 : 7),
+    [payments, subscriptions, timeframe]
+  );
 
   return (
     <div className="space-y-6">

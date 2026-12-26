@@ -121,7 +121,7 @@ const Sidebar = () => {
           <p className="mt-1 text-[11px] text-slate-500">
             {pgs.length} PGs · {owners.length} Owners ·{" "}
             <span className={apiConnected ? "text-emerald-600 font-semibold" : "text-amber-600 font-semibold"}>
-              {apiConnected ? "Live DB" : "Offline Demo"}
+              {apiConnected ? "Live DB" : "Connecting..."}
             </span>
           </p>
         </div>

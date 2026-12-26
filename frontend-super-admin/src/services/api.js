@@ -73,8 +73,6 @@ export const superAdminApi = {
 
   getSettings: () => apiClient.get("/api/super-admin/settings"),
   updateSettings: (payload) => apiClient.put("/api/super-admin/settings", payload),
-  resetDemo: () => apiClient.post("/api/super-admin/reset-demo"),
-
 };
 
 export const ownerApi = {

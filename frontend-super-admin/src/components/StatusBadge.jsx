@@ -5,7 +5,6 @@ const STATUS_STYLES = {
   Trial: "bg-indigo-50 text-indigo-700 ring-indigo-600/20",
   Pending: "bg-amber-50 text-amber-700 ring-amber-600/20",
   "Pending Review": "bg-amber-50 text-amber-700 ring-amber-600/20",
-  Refunded: "bg-slate-100 text-slate-700 ring-slate-600/20",
   Expired: "bg-slate-100 text-slate-600 ring-slate-500/20",
   Inactive: "bg-slate-100 text-slate-600 ring-slate-500/20",
   Suspended: "bg-rose-50 text-rose-700 ring-rose-600/20",

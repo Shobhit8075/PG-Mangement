@@ -1,11 +1,9 @@
-
 import { useMemo, useRef, useState } from "react";
 import {
   Search,
   Download,
   Receipt,
   CheckCircle,
-  RotateCcw,
   Loader2,
 } from "lucide-react";
 import { useAdmin } from "../context/adminStore";
@@ -50,15 +48,7 @@ const Payments = () => {
       .filter((p) => p.status === "Pending")
       .reduce((sum, p) => sum + Number(p.amount || 0), 0);
 
-    const refunded = payments
-      .filter((p) => p.status === "Refunded")
-      .reduce((sum, p) => sum + Number(p.amount || 0), 0);
-
-    const gstCollected = payments
-      .filter((p) => p.status === "Paid")
-      .reduce((sum, p) => sum + Number(p.gstAmount || 0), 0);
-
-    return { paid, pending, refunded, gstCollected };
+    return { paid, pending };
   }, [payments]);
 
   const filteredPayments = useMemo(() => {
@@ -83,8 +73,8 @@ const Payments = () => {
 
   const handleExport = () => {
     exportToCSV(
-      "stayease-payments.csv",
-      ["Invoice", "Owner", "PG", "Type", "Method", "Amount", "GST", "Status", "Date"],
+      "paradisepg-payments.csv",
+      ["Invoice", "Owner", "PG", "Type", "Method", "Amount", "Status", "Date"],
       filteredPayments.map((p) => [
         p.invoiceNo,
         p.ownerName,
@@ -92,7 +82,6 @@ const Payments = () => {
         p.type,
         p.method,
         p.amount,
-        p.gstAmount,
         p.status,
         p.date,
       ])
@@ -104,12 +93,10 @@ const Payments = () => {
   return (
     <div className="space-y-6">
       {/* Financial Cards */}
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {[
           ["Total Collected", formatINR(summary.paid), "text-emerald-600"],
           ["Pending Settlement", formatINR(summary.pending), "text-amber-600"],
-          ["Total GST Collected", formatINR(summary.gstCollected), "text-indigo-600"],
-          ["Refunds Processed", formatINR(summary.refunded), "text-slate-600"],
         ].map(([label, val, color]) => (
           <div
             key={label}
@@ -160,7 +147,6 @@ const Payments = () => {
             <option value="Paid">Paid</option>
             <option value="Pending">Pending</option>
             <option value="Failed">Failed</option>
-            <option value="Refunded">Refunded</option>
           </ThemedDropdown>
         </div>
 
@@ -176,7 +162,7 @@ const Payments = () => {
       {/* Payments Table */}
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[820px] text-left">
+          <table className="w-full min-w-[840px] text-left">
             <thead className="bg-slate-50 text-xs font-semibold uppercase text-slate-500">
               <tr>
                 <th className="px-5 py-3.5">Invoice</th>
@@ -227,9 +213,6 @@ const Payments = () => {
                       <p className="text-sm font-bold text-slate-900">
                         {formatINR(pay.amount)}
                       </p>
-                      <p className="text-[11px] text-slate-400">
-                        incl. GST {formatINR(pay.gstAmount)}
-                      </p>
                     </td>
 
                     <td className="px-5 py-3.5 text-sm text-slate-600">
@@ -241,14 +224,14 @@ const Payments = () => {
                     </td>
 
                     <td className="px-5 py-3.5">
-                      <div className="flex items-center justify-end gap-1.5">
+                      <div className="flex items-center justify-end gap-2">
                         <button
                           type="button"
                           onClick={() => setInvoicePayment(pay)}
-                          title="View Invoice"
-                          className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-indigo-600"
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700"
                         >
-                          <Receipt size={16} />
+                          <Receipt size={14} />
+                          <span>Invoice</span>
                         </button>
 
                         {pay.status === "Pending" && (
@@ -256,24 +239,15 @@ const Payments = () => {
                             type="button"
                             disabled={Boolean(updatingPaymentId)}
                             onClick={() => handlePaymentStatusUpdate(pay.id, "Paid")}
-                            title="Mark Paid"
                             aria-label={`Mark payment ${pay.invoiceNo} paid`}
-                            className="rounded-lg p-1.5 text-emerald-600 hover:bg-emerald-50 disabled:cursor-wait disabled:opacity-60"
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50/80 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100 disabled:cursor-wait disabled:opacity-60"
                           >
-                            {updatingPaymentId === pay.id ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle size={16} />}
-                          </button>
-                        )}
-
-                        {pay.status === "Paid" && (
-                          <button
-                            type="button"
-                            disabled={Boolean(updatingPaymentId)}
-                            onClick={() => handlePaymentStatusUpdate(pay.id, "Refunded")}
-                            title="Issue Refund"
-                            aria-label={`Refund payment ${pay.invoiceNo}`}
-                            className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-rose-600 disabled:cursor-wait disabled:opacity-60"
-                          >
-                            {updatingPaymentId === pay.id ? <Loader2 size={15} className="animate-spin" /> : <RotateCcw size={15} />}
+                            {updatingPaymentId === pay.id ? (
+                              <Loader2 size={14} className="animate-spin" />
+                            ) : (
+                              <CheckCircle size={14} />
+                            )}
+                            <span>Mark Paid</span>
                           </button>
                         )}
                       </div>

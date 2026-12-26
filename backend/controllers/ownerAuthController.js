@@ -222,7 +222,6 @@ exports.redeemFreePlan = asyncHandler(async (req, res) => {
       status: template.cycle === "Free Trial" ? "Trial" : "Active",
       startDate: start.toISOString().slice(0, 10),
       renewalDate: renewal.toISOString().slice(0, 10),
-      autoRenew: false,
     });
     owner.planId = templateId;
     owner.planName = template.name;

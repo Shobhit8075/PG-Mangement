@@ -5,7 +5,6 @@ import {
   Search,
   LogOut,
   Settings,
-  RotateCcw,
   CheckCheck,
   Loader2,
   Users,
@@ -28,7 +27,6 @@ const Navbar = () => {
     markAllNotificationsRead,
     settings,
     logout,
-    resetDemoData,
   } = useAdmin();
 
   const [searchOpen, setSearchOpen] = useState(false);
@@ -37,7 +35,6 @@ const Navbar = () => {
   const [profileOpen, setProfileOpen] = useState(false);
   const [markingAllRead, setMarkingAllRead] = useState(false);
   const [readingNotificationId, setReadingNotificationId] = useState("");
-  const [resettingDemo, setResettingDemo] = useState(false);
 
   const notifRef = useRef(null);
   const profileRef = useRef(null);
@@ -93,8 +90,8 @@ const Navbar = () => {
     };
   }, [searchQuery, owners, payments]);
 
-  const adminName = currentUser?.name || settings.adminName || "Super Admin";
-  const adminEmail = currentUser?.email || settings.adminEmail || "";
+  const adminName = currentUser?.name || "Super Admin";
+  const adminEmail = currentUser?.email || "";
   const initials = adminName
     .split(" ")
     .map((part) => part[0])
@@ -127,17 +124,6 @@ const Navbar = () => {
       navigate(item.route);
     } finally {
       setReadingNotificationId("");
-    }
-  };
-
-  const handleResetDemo = async () => {
-    if (resettingDemo) return;
-    setResettingDemo(true);
-    try {
-      await resetDemoData();
-      setProfileOpen(false);
-    } finally {
-      setResettingDemo(false);
     }
   };
 
@@ -302,16 +288,6 @@ const Navbar = () => {
                 >
                   <Settings size={15} />
                   Platform Settings
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleResetDemo}
-                  disabled={resettingDemo}
-                  className="flex w-full items-center gap-2.5 px-4 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-wait disabled:opacity-60"
-                >
-                  {resettingDemo ? <Loader2 size={15} className="animate-spin" /> : <RotateCcw size={15} />}
-                  {resettingDemo ? "Resetting..." : "Reset Demo Data"}
                 </button>
 
                 <div className="my-1 border-t border-slate-100" />

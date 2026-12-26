@@ -2,12 +2,10 @@ const path = require("path");
 const express = require("express");
 const cors = require("cors");
 const dotenv = require("dotenv");
-const mongoose = require("mongoose");
 const connectDB = require("./config/db");
 const superAdminRoutes = require("./routes/superAdminRoutes");
 const ownerRoutes = require("./routes/ownerRoutes");
 const publicApplicationRoutes = require("./routes/publicApplicationRoutes");
-const { seedIfEmpty } = require("./services/seedSuperAdmin");
 const supportTicketController = require("./controllers/supportTicketController");
 
 dotenv.config();
@@ -31,14 +29,6 @@ app.use("/api/applications", publicApplicationRoutes);
 
 const startServer = async () => {
   await connectDB();
-  if (mongoose.connection.readyState === 1) {
-    try {
-      await seedIfEmpty();
-      console.log("Super Admin collections verified/seeded");
-    } catch (err) {
-      console.error("Failed to seed initial Super Admin data:", err.message);
-    }
-  }
 
   const port = process.env.PORT || 3000;
   supportTicketController.closeExpiredResolvedTickets().catch((err) => {

@@ -20,7 +20,7 @@ const LINKS = [
   },
   {
     name: "Payments & Invoices",
-    desc: "Revenue collections, GST & refunds",
+    desc: "Revenue collections & invoices",
     path: "/payments",
     icon: IndianRupee,
     color: "bg-emerald-50 text-emerald-600",
@@ -34,7 +34,7 @@ const LINKS = [
   },
   {
     name: "Platform Settings",
-    desc: "Branding, tax rules & payment gateways",
+    desc: "Branding, contact & portal controls",
     path: "/settings",
     icon: Settings,
     color: "bg-slate-100 text-slate-700",

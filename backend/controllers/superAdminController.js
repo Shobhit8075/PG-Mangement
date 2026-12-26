@@ -10,7 +10,6 @@ const Notification = require("../models/Notification");
 const PlatformSettings = require("../models/PlatformSettings");
 const { signToken, hashPassword, verifyPassword } = require("../utils/authToken");
 const normalizePhone = require("../utils/normalizePhone");
-const { resetSeedData } = require("../services/seedSuperAdmin");
 
 
 const findDoc = async (Model, idOrCode) => {
@@ -94,7 +93,6 @@ const SUBSCRIPTION_DURATIONS = {
 const createSubscriptionFromTemplate = async (
   owner,
   template,
-  autoRenew = true,
   paymentMode = "Paid",
   amount = template.amount
 ) => {
@@ -135,10 +133,6 @@ const createSubscriptionFromTemplate = async (
     status: template.cycle === "Free Trial" ? "Trial" : "Active",
     startDate: start.toISOString().slice(0, 10),
     renewalDate: renewal.toISOString().slice(0, 10),
-    autoRenew:
-      template.cycle === "Free Trial" || paymentMode === "Free"
-        ? false
-        : Boolean(autoRenew),
   });
 
   try {
@@ -167,6 +161,7 @@ const createSubscriptionFromTemplate = async (
 
 const createSubscriptionPayments = async (
   owner,
+  subscription,
   amount,
   paymentMode,
   partialPaidAmount,
@@ -188,8 +183,6 @@ const createSubscriptionPayments = async (
             status: paymentMode === "Paid" ? "Paid" : "Pending",
           },
         ];
-  const settings = await PlatformSettings.findOne({ key: "default" });
-  const gstRate = settings ? Number(settings.gstRate) || 0 : 18;
   const payments = [];
   try {
     for (const [index, entry] of entries.entries()) {
@@ -201,10 +194,11 @@ const createSubscriptionPayments = async (
         invoiceNo: `INV-${new Date().getFullYear()}-${uniqueCode}`,
         ownerId: owner.code || String(owner._id),
         ownerName: owner.name,
+        subscriptionId: subscription?.code || (subscription?._id ? String(subscription._id) : ""),
+        planName: subscription?.planName || "",
         type: "Subscription",
         method: method || "Manual",
         amount: entry.amount,
-        gstAmount: Math.round((entry.amount * gstRate) / 100),
         status: entry.status,
       });
       payments.push(payment);
@@ -441,7 +435,6 @@ exports.createOwner = asyncHandler(async (req, res) => {
     paymentMode,
     partialPaidAmount,
     status,
-    gstin,
     notes,
     pgCount,
   } = req.body || {};
@@ -541,7 +534,6 @@ exports.createOwner = asyncHandler(async (req, res) => {
     planName: "",
     monthlySpend: 0,
     status: status || "Pending",
-    gstin: gstin || "",
     notes: notes || "",
   });
 
@@ -552,13 +544,10 @@ exports.createOwner = asyncHandler(async (req, res) => {
       initialSubscription = await createSubscriptionFromTemplate(
         owner,
         subscriptionTemplate,
-        true,
         resolvedPaymentMode,
         subscriptionAmount
       );
       if (resolvedPaymentMode !== "Free") {
-        const settings = await PlatformSettings.findOne({ key: "default" });
-        const gstRate = settings ? Number(settings.gstRate) || 0 : 18;
         const paymentEntries =
           resolvedPaymentMode === "Partially Paid"
             ? [
@@ -583,10 +572,11 @@ exports.createOwner = asyncHandler(async (req, res) => {
             invoiceNo: `INV-${new Date().getFullYear()}-${uniqueCode}`,
             ownerId: owner.code || String(owner._id),
             ownerName: owner.name,
+            subscriptionId: initialSubscription.code || String(initialSubscription._id),
+            planName: initialSubscription.planName,
             type: "Subscription",
             method: "Manual",
             amount: entry.amount,
-            gstAmount: Math.round((entry.amount * gstRate) / 100),
             status: entry.status,
           });
           initialPayments.push(payment);
@@ -637,6 +627,7 @@ exports.updateOwner = asyncHandler(async (req, res) => {
   delete updates.planId;
   delete updates.planName;
   delete updates.monthlySpend;
+  delete updates.gstin;
   if (updates.phone !== undefined) {
     const phoneValue = String(updates.phone || "").trim();
     const normalizedPhone = normalizePhone(phoneValue);
@@ -862,7 +853,6 @@ exports.createSubscription = asyncHandler(async (req, res) => {
   const subscription = await createSubscriptionFromTemplate(
     owner,
     template,
-    true,
     paymentMode,
     amount
   );
@@ -870,6 +860,7 @@ exports.createSubscription = asyncHandler(async (req, res) => {
   try {
     payments = await createSubscriptionPayments(
       owner,
+      subscription,
       amount,
       paymentMode,
       partialPaidAmount,
@@ -926,6 +917,7 @@ exports.updateSubscription = asyncHandler(async (req, res) => {
   }
 
   if (!changesPlan) {
+    delete updates.autoRenew;
     Object.assign(sub, updates);
     await sub.save();
     return res.status(200).json({ success: true, data: sub.toJSON() });
@@ -992,12 +984,12 @@ exports.updateSubscription = asyncHandler(async (req, res) => {
     replacementSubscription = await createSubscriptionFromTemplate(
       owner,
       template,
-      sub.autoRenew,
       resolvedPaymentMode,
       amount
     );
     payments = await createSubscriptionPayments(
       owner,
+      replacementSubscription,
       amount,
       resolvedPaymentMode,
       resolvedPartialPaidAmount,
@@ -1057,22 +1049,25 @@ exports.getPayments = asyncHandler(async (_req, res) => {
 exports.createPayment = asyncHandler(async (req, res) => {
   const body = req.body || {};
   const owner = body.ownerId ? await findDoc(Owner, body.ownerId) : null;
-  const settings = await PlatformSettings.findOne({ key: "default" });
-  const gstRate = settings ? settings.gstRate : 18;
   const amount = Number(body.amount) || 0;
-  const gstAmount = Math.round((amount * gstRate) / 100);
+  const status = ["Paid", "Pending", "Failed"].includes(body.status)
+    ? body.status
+    : "Paid";
 
   const payment = await Payment.create({
-    code: `PAY-${Math.floor(9100 + Math.random() * 899)}`,
-    invoiceNo: `INV-2026-${Math.floor(100 + Math.random() * 899)}`,
-    ownerId: owner ? owner.code || String(owner._id) : body.ownerId || "OWN-101",
+    code: `PAY-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    invoiceNo: `INV-${new Date().getFullYear()}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    ownerId: owner ? owner.code || String(owner._id) : body.ownerId || "",
     ownerName: owner ? owner.name : body.ownerName || "Owner",
     pgName: body.pgName || "Platform Billing",
-    type: body.type || "Subscription",
-    method: body.method || "Razorpay UPI",
+    subscriptionId: body.subscriptionId || "",
+    planName: body.planName || "",
+    type: ["Subscription", "Platform Commission", "Setup Fee"].includes(body.type)
+      ? body.type
+      : "Subscription",
+    method: body.method || "Manual",
     amount,
-    gstAmount,
-    status: body.status || "Paid",
+    status,
     date: body.date || new Date().toISOString().slice(0, 10),
   });
 
@@ -1097,7 +1092,14 @@ exports.updatePayment = asyncHandler(async (req, res) => {
   if (!payment) {
     return res.status(404).json({ success: false, message: "Payment not found" });
   }
-  Object.assign(payment, req.body);
+  const { status } = req.body || {};
+  if (!["Paid", "Pending", "Failed"].includes(status)) {
+    return res.status(400).json({
+      success: false,
+      message: "Invalid payment status",
+    });
+  }
+  payment.status = status;
   await payment.save();
   return res.status(200).json({ success: true, data: payment.toJSON() });
 });
@@ -1123,7 +1125,7 @@ exports.markAllNotificationsRead = asyncHandler(async (_req, res) => {
   return res.status(200).json({ success: true, message: "All marked as read" });
 });
 
-// --- SETTINGS & DEMO RESET ---
+// --- SETTINGS ---
 exports.getSettings = asyncHandler(async (_req, res) => {
   let settings = await PlatformSettings.findOne({ key: "default" });
   if (!settings) {
@@ -1137,40 +1139,18 @@ exports.updateSettings = asyncHandler(async (req, res) => {
   if (!settings) {
     settings = await PlatformSettings.create({ key: "default" });
   }
-  Object.assign(settings, req.body);
+  const allowedFields = [
+    "platformName",
+    "supportEmail",
+    "supportPhone",
+    "companyAddress",
+    "maintenanceMode",
+  ];
+  for (const field of allowedFields) {
+    if (req.body?.[field] !== undefined) {
+      settings[field] = req.body[field];
+    }
+  }
   await settings.save();
   return res.status(200).json({ success: true, data: settings.toJSON() });
-});
-
-exports.resetDemo = asyncHandler(async (req, res) => {
-  await resetSeedData();
-  const [owners, pgs, plans, subscriptions, subscriptionTemplates, payments, notifications, settingsDoc] =
-    await Promise.all([
-      Owner.find().sort({ createdAt: -1 }),
-      PgBuilding.find().sort({ createdAt: -1 }),
-      Plan.find().sort({ monthlyPrice: 1 }),
-      Subscription.find().sort({ createdAt: -1 }),
-      SubscriptionTemplate.find().sort({ createdAt: -1 }),
-      Payment.find().sort({ date: -1, createdAt: -1 }),
-      Notification.find().sort({ createdAt: -1 }),
-      PlatformSettings.findOne({ key: "default" }),
-    ]);
-  const currentUser =
-    (await findDoc(Staff, req.admin.id)) ||
-    (await Staff.findOne({ role: "Super Admin" }));
-
-  return res.status(200).json({
-    success: true,
-    data: {
-      owners: owners.map((d) => d.toJSON()),
-      pgs: pgs.map((d) => d.toJSON()),
-      plans: plans.map((d) => d.toJSON()),
-      subscriptions: subscriptions.map((d) => d.toJSON()),
-      subscriptionTemplates: subscriptionTemplates.map((d) => d.toJSON()),
-      payments: payments.map((d) => d.toJSON()),
-      currentUser: currentUser ? currentUser.toJSON() : null,
-      notifications: notifications.map((d) => d.toJSON()),
-      settings: settingsDoc ? settingsDoc.toJSON() : {},
-    },
-  });
 });

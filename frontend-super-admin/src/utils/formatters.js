@@ -37,3 +37,48 @@ export const exportToCSV = (filename, headers, rows) => {
   document.body.removeChild(link);
   URL.revokeObjectURL(url);
 };
+
+export const buildRevenueSeries = (
+  payments = [],
+  subscriptions = [],
+  monthsCount = 7
+) => {
+  const now = new Date();
+  const buckets = [];
+  const bucketMap = new Map();
+
+  for (let offset = monthsCount - 1; offset >= 0; offset -= 1) {
+    const d = new Date(now.getFullYear(), now.getMonth() - offset, 1);
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    const label = d.toLocaleDateString("en-IN", { month: "short" });
+    const entry = { key, label, revenue: 0, subscriptions: 0 };
+    buckets.push(entry);
+    bucketMap.set(key, entry);
+  }
+
+  for (const payment of payments) {
+    if (payment.status !== "Paid" || !payment.date) continue;
+    const key = String(payment.date).slice(0, 7);
+    const bucket = bucketMap.get(key);
+    if (bucket) {
+      bucket.revenue += Number(payment.amount || 0);
+    }
+  }
+
+  for (const sub of subscriptions) {
+    if (!["Active", "Trial"].includes(sub.status) || !sub.startDate) continue;
+    const startKey = String(sub.startDate).slice(0, 7);
+    const endKey = sub.renewalDate ? String(sub.renewalDate).slice(0, 7) : startKey;
+    for (const bucket of buckets) {
+      if (bucket.key >= startKey && bucket.key <= endKey) {
+        bucket.subscriptions += 1;
+      }
+    }
+  }
+
+  return buckets.map(({ label, revenue, subscriptions: subCount }) => ({
+    label,
+    revenue,
+    subscriptions: subCount,
+  }));
+};

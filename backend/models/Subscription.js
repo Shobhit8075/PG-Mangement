@@ -37,7 +37,6 @@ const subscriptionSchema = new mongoose.Schema(
     },
     startDate: { type: String, required: true },
     renewalDate: { type: String, required: true },
-    autoRenew: { type: Boolean, default: true },
   },
   { timestamps: true }
 );

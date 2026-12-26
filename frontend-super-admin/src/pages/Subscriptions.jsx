@@ -154,11 +154,6 @@ const Subscriptions = () => {
       toggleSubscriptionTemplateActive(templateId)
     );
 
-  const handleAutoRenewToggle = (sub) =>
-    runAction(`auto-renew:${sub.id}`, () =>
-      updateSubscription(sub.id, { autoRenew: !sub.autoRenew })
-    );
-
   const handleSubscriptionStatus = (sub, status) =>
     runAction(`status:${sub.id}`, () =>
       updateSubscription(sub.id, { status })
@@ -330,26 +325,55 @@ const Subscriptions = () => {
         ) : (
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
             {subscriptionTemplates.map((template) => (
-              <article key={template.id} className={`rounded-xl border p-4 ${template.active ? "border-slate-200" : "border-slate-100 bg-slate-50 opacity-70"}`}>
+              <article
+                key={template.id}
+                className={`flex flex-col justify-between rounded-xl border p-4 ${
+                  template.active
+                    ? "border-slate-200 bg-white"
+                    : "border-slate-200/80 bg-slate-50 opacity-75"
+                }`}
+              >
                 <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <h3 className="font-semibold text-slate-900">{template.name}</h3>
-                    <p className="mt-1 text-xs text-slate-500">{template.cycle} · {template.durationDays} days</p>
+                  <div className="min-w-0">
+                    <h3 className="truncate font-semibold text-slate-900">
+                      {template.name}
+                    </h3>
+                    <p className="mt-1 text-xs text-slate-500">
+                      {template.cycle} · {template.durationDays} days
+                    </p>
                   </div>
-                  <span className={`rounded-full px-2 py-1 text-[11px] font-semibold ${template.active ? "bg-emerald-50 text-emerald-700" : "bg-slate-200 text-slate-600"}`}>
-                    {template.active ? "Active" : "Archived"}
+                  <span
+                    className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                      template.active
+                        ? "bg-emerald-50 text-emerald-700"
+                        : "bg-slate-200 text-slate-600"
+                    }`}
+                  >
+                    {template.active ? "Active" : "Inactive"}
                   </span>
                 </div>
-                <div className="mt-4 flex items-center justify-between">
-                  <span className="text-lg font-bold text-indigo-700">{formatINR(template.amount)}</span>
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                  <span className="shrink-0 text-lg font-bold text-indigo-700">
+                    {formatINR(template.amount)}
+                  </span>
                   <button
                     type="button"
                     onClick={() => handleTemplateToggle(template.id)}
                     disabled={Boolean(pendingAction)}
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-indigo-700 disabled:cursor-wait disabled:opacity-60"
+                    className={`inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition disabled:cursor-wait disabled:opacity-60 ${
+                      template.active
+                        ? "border-rose-200 bg-rose-50/80 text-rose-700 hover:border-rose-300 hover:bg-rose-100 active:bg-rose-200/70"
+                        : "border-emerald-200 bg-emerald-50/80 text-emerald-700 hover:border-emerald-300 hover:bg-emerald-100 active:bg-emerald-200/70"
+                    }`}
                   >
-                    {pendingAction === `template:${template.id}` && <Loader2 size={13} className="animate-spin" />}
-                    {pendingAction === `template:${template.id}` ? "Saving..." : template.active ? "Archive" : "Activate"}
+                    {pendingAction === `template:${template.id}` && (
+                      <Loader2 size={13} className="animate-spin" />
+                    )}
+                    {pendingAction === `template:${template.id}`
+                      ? "Saving..."
+                      : template.active
+                        ? "Deactivate"
+                        : "Activate"}
                   </button>
                 </div>
               </article>
@@ -420,7 +444,6 @@ const Subscriptions = () => {
                 <th className="px-5 py-3.5">Owner</th>
                 <th className="px-5 py-3.5">Plan & Billing</th>
                 <th className="px-5 py-3.5">Renewal Date</th>
-                <th className="px-5 py-3.5">Auto-Renew</th>
                 <th className="px-5 py-3.5">Status</th>
                 <th className="px-5 py-3.5 text-right">Actions</th>
               </tr>
@@ -429,7 +452,7 @@ const Subscriptions = () => {
               {filteredSubs.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={7}
+                    colSpan={6}
                     className="px-5 py-12 text-center text-sm text-slate-500"
                   >
                     No subscriptions match your filter criteria.
@@ -465,21 +488,6 @@ const Subscriptions = () => {
                     </td>
                     <td className="px-5 py-3.5 text-sm text-slate-600">
                       {formatDate(sub.renewalDate)}
-                    </td>
-                    <td className="px-5 py-3.5">
-                      <button
-                        type="button"
-                        onClick={() => handleAutoRenewToggle(sub)}
-                        disabled={Boolean(pendingAction)}
-                        className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                          sub.autoRenew
-                            ? "bg-indigo-50 text-indigo-700"
-                            : "bg-slate-100 text-slate-500"
-                        } disabled:cursor-wait disabled:opacity-60`}
-                      >
-                        {pendingAction === `auto-renew:${sub.id}` && <Loader2 size={12} className="mr-1 inline animate-spin" />}
-                        {pendingAction === `auto-renew:${sub.id}` ? "Saving..." : sub.autoRenew ? "Enabled" : "Off"}
-                      </button>
                     </td>
                     <td className="px-5 py-3.5">
                       <StatusBadge status={sub.status} />

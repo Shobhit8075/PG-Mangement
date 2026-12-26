@@ -2,8 +2,7 @@ import { useMemo } from "react";
 import { Download, Building2, Users, IndianRupee } from "lucide-react";
 import { useAdmin } from "../context/adminStore";
 import RevenueChart from "../components/RevenueChart";
-import { revenueSeriesYear } from "../data/mockData";
-import { exportToCSV, formatINR } from "../utils/formatters";
+import { buildRevenueSeries, exportToCSV, formatINR } from "../utils/formatters";
 
 const Reports = () => {
   const {
@@ -105,6 +104,11 @@ const Reports = () => {
       .sort((a, b) => b.mrr - a.mrr || a.name.localeCompare(b.name));
   }, [plans, subscriptionTemplates, subscriptions]);
 
+  const revenueSeriesYear = useMemo(
+    () => buildRevenueSeries(payments, subscriptions, 12),
+    [payments, subscriptions]
+  );
+
   const totalMRR = planRevenue.reduce((sum, item) => sum + item.mrr, 0);
 
   // const exportOccupancyReport = () => {
@@ -129,14 +133,13 @@ const Reports = () => {
   const exportFinancialReport = () => {
     exportToCSV(
       "stayease-financial-report.csv",
-      ["Invoice", "Owner", "Type", "Method", "Amount", "GST", "Status", "Date"],
+      ["Invoice", "Owner", "Type", "Method", "Amount", "Status", "Date"],
       payments.map((p) => [
         p.invoiceNo,
         p.ownerName,
         p.type,
         p.method,
         p.amount,
-        p.gstAmount,
         p.status,
         p.date,
       ])
@@ -353,7 +356,7 @@ const Reports = () => {
                 onClick={exportFinancialReport}
                 className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
               >
-                <Download size={14} /> GST & Invoices
+                <Download size={14} /> Invoices Ledger
               </button>
             </div>
           </div>

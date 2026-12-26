@@ -28,7 +28,7 @@ const InvoiceModal = ({ payment, settings, onClose }) => (
     <Modal
       open={Boolean(payment)}
       onClose={onClose}
-      title="Tax Invoice Preview"
+      title="Invoice Preview"
       subtitle={payment?.invoiceNo || payment?.id}
       maxWidth="max-w-3xl"
     >
@@ -37,7 +37,7 @@ const InvoiceModal = ({ payment, settings, onClose }) => (
           <div className="flex items-start justify-between rounded-xl bg-slate-50 p-4">
             <div>
               <p className="text-base font-bold text-indigo-600">
-                {settings?.platformName || "StayEase"} Technologies Pvt. Ltd.
+                {settings?.platformName || "ParadisePG"}
               </p>
               <p className="mt-1 text-xs text-slate-500">
                 {settings?.companyAddress || "—"}
@@ -68,17 +68,13 @@ const InvoiceModal = ({ payment, settings, onClose }) => (
 
           <div className="divide-y divide-slate-100 rounded-xl border border-slate-200">
             <div className="flex justify-between px-4 py-3">
-              <span className="text-slate-600">{payment.type} Charges</span>
-              <span className="font-semibold text-slate-900">
-                {formatINR(payment.amount - (payment.gstAmount || 0))}
-              </span>
-            </div>
-            <div className="flex justify-between px-4 py-3">
               <span className="text-slate-600">
-                GST ({settings?.gstRate ?? 18}%)
+                {payment.planName
+                  ? `${payment.planName} (${payment.type})`
+                  : `${payment.type} Charges`}
               </span>
               <span className="font-semibold text-slate-900">
-                {formatINR(payment.gstAmount || 0)}
+                {formatINR(payment.amount)}
               </span>
             </div>
             <div className="flex justify-between bg-slate-50 px-4 py-3 font-bold text-slate-900">

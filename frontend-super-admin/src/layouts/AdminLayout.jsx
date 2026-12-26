@@ -10,10 +10,10 @@ const PAGE_DESCRIPTIONS = {
   "/": "Real-time overview of PG owners, buildings, and platform revenue.",
   "/owners": "Manage subscriptions and oversee PG owner accounts.",
   "/subscriptions": "Track active owner plans, renewals, trials, and expirations.",
-  "/payments": "Monitor subscription collections, platform commissions, and GST invoices.",
+  "/payments": "Monitor subscription collections, platform commissions, and invoices.",
   "/reports": "Analyze city growth, occupancy trends, and export financial reports.",
   "/profile": "View and update your Super Admin account profile.",
-  "/settings": "Configure platform branding, tax rules, payment gateways, and security.",
+  "/settings": "Configure platform branding, support contact, and maintenance mode.",
   "/support-tickets": "Review and respond to owner support tokens.",
   "/more": "Quick access to billing, administration, and platform controls.",
 };

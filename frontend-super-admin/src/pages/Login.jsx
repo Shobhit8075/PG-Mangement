@@ -5,14 +5,13 @@ import ToastContainer from "../components/ToastContainer";
 
 const Login = () => {
   const { login, settings } = useAdmin();
-  const [email, setEmail] = useState(
-    settings.adminEmail || "superadmin@stayease.in"
-  );
-  const [password, setPassword] = useState("admin123");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submitting) return;
     setSubmitting(true);
     try {
       await login(email, password);
@@ -55,6 +54,8 @@ const Login = () => {
             <input
               type="email"
               required
+              autoComplete="email"
+              placeholder="Enter admin email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-500"
@@ -68,6 +69,8 @@ const Login = () => {
             <input
               type="password"
               required
+              autoComplete="current-password"
+              placeholder="Enter password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-500"

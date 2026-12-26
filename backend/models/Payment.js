@@ -7,17 +7,18 @@ const paymentSchema = new mongoose.Schema(
     ownerId: { type: String, required: true },
     ownerName: { type: String, required: true },
     pgName: { type: String, default: "Platform Billing" },
+    subscriptionId: { type: String, default: "" },
+    planName: { type: String, default: "" },
     type: {
       type: String,
-      enum: ["Subscription", "Platform Commission", "Setup Fee", "Refund"],
+      enum: ["Subscription", "Platform Commission", "Setup Fee"],
       default: "Subscription",
     },
-    method: { type: String, default: "Razorpay UPI" },
+    method: { type: String, default: "Manual" },
     amount: { type: Number, required: true, min: 0 },
-    gstAmount: { type: Number, default: 0, min: 0 },
     status: {
       type: String,
-      enum: ["Paid", "Pending", "Failed", "Refunded"],
+      enum: ["Paid", "Pending", "Failed"],
       default: "Paid",
     },
     date: {

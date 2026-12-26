@@ -1,142 +1,32 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { AdminContext } from "./adminStore";
 import { superAdminApi } from "../services/api";
-import {
-  initialNotifications,
-  initialOwners,
-  initialPayments,
-  initialPgs,
-  initialPlans,
-  initialSettings,
-  initialStaff,
-  initialSubscriptions,
-} from "../data/mockData";
 
-const STORAGE_KEY = "stayease_super_admin_state_v1";
 const TOKEN_KEY = "stayease_admin_token";
 
-const getMonthlySpend = (template) => {
-  if (template.cycle === "Yearly") return template.amount / 12;
-  if (template.cycle === "Weekly") return (template.amount * 30) / 7;
-  if (template.cycle === "Custom Day") {
-    return (template.amount * 30) / template.durationDays;
-  }
-  return template.cycle === "Free Trial" ? 0 : template.amount;
-};
-
-const makeSubscriptionFromTemplate = (
-  owner,
-  template,
-  autoRenew = true,
-  paymentMode = "Paid",
-  amount = template.amount
-) => {
-  const start = new Date();
-  const renewal = new Date(start);
-  renewal.setDate(renewal.getDate() + template.durationDays);
-  return {
-    id: `SUB-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-    ownerId: owner.id,
-    ownerName: owner.name,
-    ownerEmail: owner.email,
-    planId: template.id,
-    templateId: template.id,
-    planName: template.name,
-    cycle: template.cycle,
-    durationDays: template.durationDays,
-    amount,
-    paymentMode,
-    status: template.cycle === "Free Trial" ? "Trial" : "Active",
-    startDate: start.toISOString().slice(0, 10),
-    renewalDate: renewal.toISOString().slice(0, 10),
-    autoRenew:
-      template.cycle === "Free Trial" || paymentMode === "Free"
-        ? false
-        : Boolean(autoRenew),
-  };
-};
-
-const makeSubscriptionPayments = (
-  owner,
-  amount,
-  paymentMode,
-  partialPaidAmount,
-  method,
-  gstRate
-) => {
-  if (paymentMode === "Free") return [];
-  const entries =
-    paymentMode === "Partially Paid"
-      ? [
-          { amount: Number(partialPaidAmount), status: "Paid" },
-          {
-            amount: Number(amount) - Number(partialPaidAmount),
-            status: "Pending",
-          },
-        ]
-      : [
-          {
-            amount: Number(amount),
-            status: paymentMode === "Paid" ? "Paid" : "Pending",
-          },
-        ];
-  return entries.map((entry, index) => {
-    const uniqueCode = `${Date.now()}-${index}-${Math.random()
-      .toString(36)
-      .slice(2, 7)}`;
-    return {
-      id: `PAY-${uniqueCode}`,
-      invoiceNo: `INV-${new Date().getFullYear()}-${uniqueCode}`,
-      ownerId: owner.id,
-      ownerName: owner.name,
-      pgName: "Platform Billing",
-      type: "Subscription",
-      method: method || "Manual",
-      amount: entry.amount,
-      gstAmount: Math.round((entry.amount * Number(gstRate || 0)) / 100),
-      status: entry.status,
-      date: new Date().toISOString().slice(0, 10),
-    };
-  });
-};
-
-const loadStoredState = () => {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return null;
-    return JSON.parse(raw);
-  } catch {
-    return null;
-  }
+const DEFAULT_SETTINGS = {
+  platformName: "ParadisePG",
+  supportEmail: "",
+  supportPhone: "",
+  companyAddress: "",
+  maintenanceMode: false,
 };
 
 export const AdminProvider = ({ children }) => {
-  const stored = useMemo(() => loadStoredState(), []);
-
-  const [isAuthenticated, setIsAuthenticated] = useState(() =>
-    Boolean(localStorage.getItem(TOKEN_KEY) || stored?.isAuthenticated)
+  const [authChecking, setAuthChecking] = useState(() =>
+    Boolean(localStorage.getItem(TOKEN_KEY))
   );
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [apiConnected, setApiConnected] = useState(false);
-  const [currentUser, setCurrentUser] = useState(
-    stored?.currentUser ??
-      stored?.staff?.find((member) => member.role === "Super Admin") ??
-      initialStaff.find((member) => member.role === "Super Admin") ??
-      null
-  );
-  const [owners, setOwners] = useState(stored?.owners ?? initialOwners);
-  const [pgs, setPgs] = useState(stored?.pgs ?? initialPgs);
-  const [plans, setPlans] = useState(stored?.plans ?? initialPlans);
-  const [subscriptions, setSubscriptions] = useState(
-    stored?.subscriptions ?? initialSubscriptions
-  );
-  const [subscriptionTemplates, setSubscriptionTemplates] = useState(
-    stored?.subscriptionTemplates ?? []
-  );
-  const [payments, setPayments] = useState(stored?.payments ?? initialPayments);
-  const [notifications, setNotifications] = useState(
-    stored?.notifications ?? initialNotifications
-  );
-  const [settings, setSettings] = useState(stored?.settings ?? initialSettings);
+  const [currentUser, setCurrentUser] = useState(null);
+  const [owners, setOwners] = useState([]);
+  const [pgs, setPgs] = useState([]);
+  const [plans, setPlans] = useState([]);
+  const [subscriptions, setSubscriptions] = useState([]);
+  const [subscriptionTemplates, setSubscriptionTemplates] = useState([]);
+  const [payments, setPayments] = useState([]);
+  const [notifications, setNotifications] = useState([]);
+  const [settings, setSettings] = useState(DEFAULT_SETTINGS);
   const [toasts, setToasts] = useState([]);
 
   const addToast = useCallback((message, type = "success") => {
@@ -149,6 +39,21 @@ export const AdminProvider = ({ children }) => {
 
   const dismissToast = useCallback((id) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  const clearSessionState = useCallback(() => {
+    localStorage.removeItem(TOKEN_KEY);
+    setIsAuthenticated(false);
+    setApiConnected(false);
+    setCurrentUser(null);
+    setOwners([]);
+    setPgs([]);
+    setPlans([]);
+    setSubscriptions([]);
+    setSubscriptionTemplates([]);
+    setPayments([]);
+    setNotifications([]);
+    setSettings(DEFAULT_SETTINGS);
   }, []);
 
   const hydrateFromPayload = useCallback((data) => {
@@ -170,30 +75,32 @@ export const AdminProvider = ({ children }) => {
 
   const syncWithBackend = useCallback(async () => {
     const token = localStorage.getItem(TOKEN_KEY);
-    if (!token || token === "demo-super-admin-token") {
-      setApiConnected(false);
-      return;
+    if (!token) {
+      clearSessionState();
+      setAuthChecking(false);
+      return false;
     }
     try {
       const [res, meRes] = await Promise.all([
         superAdminApi.getDashboardSummary(),
         superAdminApi.getMe(),
       ]);
-      if (res.data?.success && res.data?.data) {
+      if (res.data?.success && res.data?.data && meRes.data?.data) {
         hydrateFromPayload(res.data.data);
-        if (meRes.data?.data) setCurrentUser(meRes.data.data);
+        setCurrentUser(meRes.data.data);
+        setIsAuthenticated(true);
         setApiConnected(true);
+        return true;
       }
-    } catch (err) {
-      if (err.response?.status === 401) {
-        localStorage.removeItem(TOKEN_KEY);
-        setIsAuthenticated(false);
-        setApiConnected(false);
-      } else {
-        setApiConnected(false);
-      }
+      clearSessionState();
+      return false;
+    } catch {
+      clearSessionState();
+      return false;
+    } finally {
+      setAuthChecking(false);
     }
-  }, [hydrateFromPayload]);
+  }, [clearSessionState, hydrateFromPayload]);
 
   const refreshNotifications = useCallback(async () => {
     try {
@@ -203,23 +110,19 @@ export const AdminProvider = ({ children }) => {
       }
     } catch (err) {
       console.error("Failed to refresh Super Admin notifications:", err);
-      if (err.response?.status === 401) {
-        localStorage.removeItem(TOKEN_KEY);
-        setIsAuthenticated(false);
-        setApiConnected(false);
+      if (err.response?.status === 401 || err.response?.status === 403) {
+        clearSessionState();
       }
     }
-  }, []);
+  }, [clearSessionState]);
 
   useEffect(() => {
-    if (isAuthenticated) {
-      const timer = setTimeout(() => {
-        syncWithBackend();
-      }, 0);
-      return () => clearTimeout(timer);
-    }
-    return undefined;
-  }, [isAuthenticated, syncWithBackend]);
+    if (!localStorage.getItem(TOKEN_KEY)) return undefined;
+    const timer = window.setTimeout(() => {
+      syncWithBackend();
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [syncWithBackend]);
 
   useEffect(() => {
     if (!isAuthenticated || !apiConnected) return undefined;
@@ -227,93 +130,55 @@ export const AdminProvider = ({ children }) => {
     return () => window.clearInterval(interval);
   }, [isAuthenticated, apiConnected, refreshNotifications]);
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify({
-          isAuthenticated,
-          currentUser,
-          owners,
-          pgs,
-          plans,
-          subscriptions,
-          subscriptionTemplates,
-          payments,
-          notifications,
-          settings,
-        })
-      );
-    } catch {
-      // Ignore storage quota errors
-    }
-  }, [
-    isAuthenticated,
-    currentUser,
-    owners,
-    pgs,
-    plans,
-    subscriptions,
-    subscriptionTemplates,
-    payments,
-    notifications,
-    settings,
-  ]);
-
-  // Auth actions
+  // Auth actions — strictly authenticated against online database/backend
   const login = useCallback(
     async (email, password) => {
-      if (!email?.trim() || !password?.trim()) {
+      if (!email?.trim() || !password) {
         addToast("Please enter both email and password", "error");
         return false;
       }
       try {
-        const res = await superAdminApi.login({ email, password });
-        if (res.data?.token) {
-          localStorage.setItem(TOKEN_KEY, res.data.token);
-          setCurrentUser(res.data.user || null);
-          setIsAuthenticated(true);
-          setApiConnected(true);
-          addToast("Signed in to StayEase Super Admin", "success");
-          return true;
-        }
-      } catch (err) {
-        if (err.response?.status === 401 || err.response?.status === 403) {
-          addToast(
-            err.response.data?.message || "Invalid credentials",
-            "error"
-          );
+        const res = await superAdminApi.login({
+          email: email.trim(),
+          password,
+        });
+        if (!res.data?.success || !res.data?.token || !res.data?.user) {
+          addToast(res.data?.message || "Authentication failed", "error");
           return false;
         }
-        // Network offline fallback to local demo mode
-        localStorage.setItem(TOKEN_KEY, "demo-super-admin-token");
-        setCurrentUser(
-          initialStaff.find((member) => member.role === "Super Admin") || null
-        );
-        setIsAuthenticated(true);
-        setApiConnected(false);
-        addToast("Backend unreachable — entered offline demo mode", "info");
+        localStorage.setItem(TOKEN_KEY, res.data.token);
+        const synced = await syncWithBackend();
+        if (!synced) {
+          addToast("Unable to verify session with server", "error");
+          return false;
+        }
+        addToast("Signed in to Super Admin", "success");
         return true;
+      } catch (err) {
+        clearSessionState();
+        addToast(
+          err.response?.data?.message ||
+            "Unable to authenticate with server. Please check your credentials and connection.",
+          "error"
+        );
+        return false;
       }
-      return false;
     },
-    [addToast]
+    [addToast, clearSessionState, syncWithBackend]
   );
 
   const logout = useCallback(() => {
-    setIsAuthenticated(false);
-    setApiConnected(false);
-    setCurrentUser(null);
-    localStorage.removeItem(TOKEN_KEY);
+    clearSessionState();
     addToast("Signed out of Super Admin", "info");
-  }, [addToast]);
+  }, [clearSessionState, addToast]);
 
   // Owners CRUD
   const addOwner = useCallback(
     async (data) => {
       if (
         owners.some(
-          (owner) => owner.email?.toLowerCase() === data.email?.trim().toLowerCase()
+          (owner) =>
+            owner.email?.toLowerCase() === data.email?.trim().toLowerCase()
         )
       ) {
         addToast("An owner with this email already exists", "error");
@@ -324,271 +189,154 @@ export const AdminProvider = ({ children }) => {
           template.id === data.subscriptionTemplateId && template.active
       );
       if (!selectedTemplate) {
-        addToast("Select an active subscription plan before creating an owner", "error");
+        addToast(
+          "Select an active subscription plan before creating an owner",
+          "error"
+        );
         return null;
       }
       try {
-        if (apiConnected) {
-          const res = await superAdminApi.createOwner(data);
-          if (res.data?.data) {
-            setOwners((prev) => [res.data.data, ...prev]);
-            if (res.data.subscription) {
-              setSubscriptions((prev) => [res.data.subscription, ...prev]);
-            }
-            if (Array.isArray(res.data.payments) && res.data.payments.length) {
-              setPayments((prev) => [...res.data.payments, ...prev]);
-            }
-            addToast(`Owner "${res.data.data.name}" added`);
-            if (res.data.warning) addToast(res.data.warning, "error");
-            return res.data.data;
+        const res = await superAdminApi.createOwner(data);
+        if (res.data?.data) {
+          setOwners((prev) => [res.data.data, ...prev]);
+          if (res.data.subscription) {
+            setSubscriptions((prev) => [res.data.subscription, ...prev]);
           }
-          addToast("Failed to create owner", "error");
-          return null;
+          if (Array.isArray(res.data.payments) && res.data.payments.length) {
+            setPayments((prev) => [...res.data.payments, ...prev]);
+          }
+          addToast(`Owner "${res.data.data.name}" added`);
+          if (res.data.warning) addToast(res.data.warning, "error");
+          return res.data.data;
         }
+        addToast("Failed to create owner", "error");
+        return null;
       } catch (err) {
-        addToast(err.response?.data?.message || "Failed to create owner", "error");
+        addToast(
+          err.response?.data?.message || "Failed to create owner",
+          "error"
+        );
         return null;
       }
-
-      const newOwner = {
-        id: `OWN-${Math.floor(100 + Math.random() * 900)}`,
-        name: data.name.trim(),
-        email: data.email.trim(),
-        phone: data.phone.trim(),
-        address: String(data.address || "").trim(),
-        city: data.city?.trim() || "",
-        pgCount: Number(data.pgCount) || 0,
-        planId: "",
-        planName: "",
-        monthlySpend: 0,
-        status: data.status || "Pending",
-        joinedAt: new Date().toISOString().slice(0, 10),
-        gstin: data.gstin || "",
-        notes: data.notes || "",
-      };
-      if (selectedTemplate) {
-        const paymentMode =
-          Number(selectedTemplate.amount) > 0
-            ? data.paymentMode || "Paid"
-            : "Free";
-        const subscriptionAmount =
-          paymentMode === "Free" ? 0 : Number(selectedTemplate.amount);
-        const newSubscription = makeSubscriptionFromTemplate(
-          newOwner,
-          selectedTemplate,
-          true,
-          paymentMode,
-          subscriptionAmount
-        );
-        newOwner.planId = selectedTemplate.id;
-        newOwner.planName = selectedTemplate.name;
-        newOwner.monthlySpend =
-          paymentMode === "Free" ? 0 : getMonthlySpend(selectedTemplate);
-        setSubscriptions((prev) => [newSubscription, ...prev]);
-        if (paymentMode !== "Free") {
-          const amountPaid = Number(data.partialPaidAmount);
-          const paymentEntries =
-            paymentMode === "Partially Paid"
-              ? [
-                  { amount: amountPaid, status: "Paid" },
-                  {
-                    amount: subscriptionAmount - amountPaid,
-                    status: "Pending",
-                  },
-                ]
-              : [
-                  {
-                    amount: subscriptionAmount,
-                    status: paymentMode === "Paid" ? "Paid" : "Pending",
-                  },
-                ];
-          const newPayments = paymentEntries.map((entry, index) => {
-            const uniqueCode = `${Date.now()}-${index}-${Math.random()
-              .toString(36)
-              .slice(2, 7)}`;
-            return {
-              id: `PAY-${uniqueCode}`,
-              invoiceNo: `INV-${new Date().getFullYear()}-${uniqueCode}`,
-              ownerId: newOwner.id,
-              ownerName: newOwner.name,
-              pgName: "Platform Billing",
-              type: "Subscription",
-              method: "Manual",
-              amount: entry.amount,
-              gstAmount: Math.round(
-                (entry.amount * Number(settings.gstRate || 0)) / 100
-              ),
-              status: entry.status,
-              date: new Date().toISOString().slice(0, 10),
-            };
-          });
-          setPayments((prev) => [...newPayments, ...prev]);
-        }
-      }
-      setOwners((prev) => [newOwner, ...prev]);
-      addToast(`Owner "${newOwner.name}" added`);
-      addToast(
-        "Offline demo: owner credentials are not stored; connect the backend to enable login.",
-        "info"
-      );
-      return newOwner;
     },
-    [apiConnected, owners, subscriptionTemplates, settings.gstRate, addToast]
+    [owners, subscriptionTemplates, addToast]
   );
 
   const updateOwner = useCallback(
     async (id, patch) => {
       try {
-        if (apiConnected) {
-          const res = await superAdminApi.updateOwner(id, patch);
-          if (res.data?.data) {
-            setOwners((prev) =>
-              prev.map((o) => (o.id === id ? res.data.data : o))
-            );
-            addToast("Owner profile updated");
-            return true;
-          }
-          addToast("Failed to update owner", "error");
-          return false;
+        const res = await superAdminApi.updateOwner(id, patch);
+        if (res.data?.data) {
+          setOwners((prev) =>
+            prev.map((o) => (o.id === id ? res.data.data : o))
+          );
+          addToast("Owner profile updated");
+          return true;
         }
+        addToast("Failed to update owner", "error");
+        return false;
       } catch (err) {
-        addToast(err.response?.data?.message || "Failed to update owner", "error");
+        addToast(
+          err.response?.data?.message || "Failed to update owner",
+          "error"
+        );
         return false;
       }
-
-      setOwners((prev) =>
-        prev.map((o) => {
-          if (o.id !== id) return o;
-          return { ...o, ...patch };
-        })
-      );
-      addToast("Owner profile updated");
-      return true;
     },
-    [apiConnected, addToast]
+    [addToast]
   );
 
   const setOwnerStatus = useCallback(
     async (id, status) => {
       try {
-        if (apiConnected) {
-          const res = await superAdminApi.updateOwner(id, { status });
-          if (res.data?.data) {
-            setOwners((prev) =>
-              prev.map((o) => (o.id === id ? res.data.data : o))
-            );
-            addToast(`Owner status set to ${status}`);
-            return;
-          }
+        const res = await superAdminApi.updateOwner(id, { status });
+        if (res.data?.data) {
+          setOwners((prev) =>
+            prev.map((o) => (o.id === id ? res.data.data : o))
+          );
+          addToast(`Owner status set to ${status}`);
+          return true;
         }
+        addToast("Status update failed", "error");
+        return false;
       } catch (err) {
-        addToast(err.response?.data?.message || "Status update failed", "error");
-        return;
+        addToast(
+          err.response?.data?.message || "Status update failed",
+          "error"
+        );
+        return false;
       }
-
-      setOwners((prev) =>
-        prev.map((o) =>
-          o.id === id
-              ? {
-                  ...o,
-                  status,
-                }
-            : o
-        )
-      );
-      addToast(`Owner status set to ${status}`);
     },
-    [apiConnected, addToast]
+    [addToast]
   );
 
   const deleteOwner = useCallback(
     async (id) => {
       try {
-        if (apiConnected) {
-          await superAdminApi.deleteOwner(id);
-        }
+        await superAdminApi.deleteOwner(id);
+        setOwners((prev) => prev.filter((o) => o.id !== id));
+        addToast("Owner removed", "info");
+        return true;
       } catch (err) {
         addToast(err.response?.data?.message || "Delete failed", "error");
-        return;
+        return false;
       }
-      setOwners((prev) => prev.filter((o) => o.id !== id));
-      addToast("Owner removed", "info");
     },
-    [apiConnected, addToast]
+    [addToast]
   );
 
   // Plans CRUD
   const savePlan = useCallback(
     async (planData) => {
       try {
-        if (apiConnected) {
-          const res = planData.id
-            ? await superAdminApi.updatePlan(planData.id, planData)
-            : await superAdminApi.createPlan(planData);
-          if (res.data?.data) {
-            if (planData.id) {
-              setPlans((prev) =>
-                prev.map((p) => (p.id === planData.id ? res.data.data : p))
-              );
-              addToast(`Plan "${res.data.data.name}" updated`);
-            } else {
-              setPlans((prev) => [...prev, res.data.data]);
-              addToast(`Plan "${res.data.data.name}" created`);
-            }
-            return;
+        const res = planData.id
+          ? await superAdminApi.updatePlan(planData.id, planData)
+          : await superAdminApi.createPlan(planData);
+        if (res.data?.data) {
+          if (planData.id) {
+            setPlans((prev) =>
+              prev.map((p) => (p.id === planData.id ? res.data.data : p))
+            );
+            addToast(`Plan "${res.data.data.name}" updated`);
+          } else {
+            setPlans((prev) => [...prev, res.data.data]);
+            addToast(`Plan "${res.data.data.name}" created`);
           }
+          return true;
         }
+        return false;
       } catch (err) {
         addToast(err.response?.data?.message || "Failed to save plan", "error");
-        return;
-      }
-
-      if (planData.id) {
-        setPlans((prev) =>
-          prev.map((p) => (p.id === planData.id ? { ...p, ...planData } : p))
-        );
-        addToast(`Plan "${planData.name}" updated`);
-      } else {
-        const newPlan = {
-          ...planData,
-          id: `PLAN-${Math.random().toString(36).slice(2, 6).toUpperCase()}`,
-          active: true,
-        };
-        setPlans((prev) => [...prev, newPlan]);
-        addToast(`Plan "${newPlan.name}" created`);
+        return false;
       }
     },
-    [apiConnected, addToast]
+    [addToast]
   );
 
   const togglePlanActive = useCallback(
     async (id) => {
       const target = plans.find((p) => p.id === id);
-      if (!target) return;
+      if (!target) return false;
       const nextActive = !target.active;
-
       try {
-        if (apiConnected) {
-          const res = await superAdminApi.updatePlan(id, { active: nextActive });
-          if (res.data?.data) {
-            setPlans((prev) =>
-              prev.map((p) => (p.id === id ? res.data.data : p))
-            );
-            addToast("Plan availability updated");
-            return;
-          }
+        const res = await superAdminApi.updatePlan(id, { active: nextActive });
+        if (res.data?.data) {
+          setPlans((prev) =>
+            prev.map((p) => (p.id === id ? res.data.data : p))
+          );
+          addToast("Plan availability updated");
+          return true;
         }
+        return false;
       } catch (err) {
-        addToast(err.response?.data?.message || "Failed to update plan", "error");
-        return;
+        addToast(
+          err.response?.data?.message || "Failed to update plan",
+          "error"
+        );
+        return false;
       }
-
-      setPlans((prev) =>
-        prev.map((p) => (p.id === id ? { ...p, active: nextActive } : p))
-      );
-      addToast("Plan availability updated");
     },
-    [apiConnected, plans, addToast]
+    [plans, addToast]
   );
 
   const createSubscriptionTemplate = useCallback(
@@ -610,37 +358,24 @@ export const AdminProvider = ({ children }) => {
       }
 
       try {
-        if (apiConnected) {
-          const res = await superAdminApi.createSubscriptionTemplate(data);
-          if (res.data?.data) {
-            setSubscriptionTemplates((prev) => [res.data.data, ...prev]);
-            addToast(`Subscription template "${res.data.data.name}" created`);
-            return res.data.data;
-          }
-          addToast("Failed to create subscription template", "error");
-          return null;
+        const res = await superAdminApi.createSubscriptionTemplate(data);
+        if (res.data?.data) {
+          setSubscriptionTemplates((prev) => [res.data.data, ...prev]);
+          addToast(`Subscription template "${res.data.data.name}" created`);
+          return res.data.data;
         }
+        addToast("Failed to create subscription template", "error");
+        return null;
       } catch (err) {
         addToast(
-          err.response?.data?.message || "Failed to create subscription template",
+          err.response?.data?.message ||
+            "Failed to create subscription template",
           "error"
         );
         return null;
       }
-
-      const template = {
-        id: `STP-${Date.now()}`,
-        ...data,
-        amount,
-        durationDays: Number(data.durationDays),
-        active: true,
-        createdAt: new Date().toISOString(),
-      };
-      setSubscriptionTemplates((prev) => [template, ...prev]);
-      addToast(`Subscription template "${template.name}" created`);
-      return template;
     },
-    [apiConnected, subscriptionTemplates, addToast]
+    [subscriptionTemplates, addToast]
   );
 
   const toggleSubscriptionTemplateActive = useCallback(
@@ -649,36 +384,30 @@ export const AdminProvider = ({ children }) => {
       if (!current) return false;
       const active = !current.active;
       try {
-        if (apiConnected) {
-          const res = await superAdminApi.updateSubscriptionTemplate(id, {
-            active,
-          });
-          if (res.data?.data) {
-            setSubscriptionTemplates((prev) =>
-              prev.map((item) => (item.id === id ? res.data.data : item))
-            );
-            addToast(
-              `Subscription template ${active ? "activated" : "archived"}`
-            );
-            return true;
-          }
-          addToast("Failed to update subscription template", "error");
-          return false;
+        const res = await superAdminApi.updateSubscriptionTemplate(id, {
+          active,
+        });
+        if (res.data?.data) {
+          setSubscriptionTemplates((prev) =>
+            prev.map((item) => (item.id === id ? res.data.data : item))
+          );
+          addToast(
+            `Subscription template ${active ? "activated" : "deactivated"}`
+          );
+          return true;
         }
+        addToast("Failed to update subscription template", "error");
+        return false;
       } catch (err) {
         addToast(
-          err.response?.data?.message || "Failed to update subscription template",
+          err.response?.data?.message ||
+            "Failed to update subscription template",
           "error"
         );
         return false;
       }
-      setSubscriptionTemplates((prev) =>
-        prev.map((item) => (item.id === id ? { ...item, active } : item))
-      );
-      addToast(`Subscription template ${active ? "activated" : "archived"}`);
-      return true;
     },
-    [apiConnected, subscriptionTemplates, addToast]
+    [subscriptionTemplates, addToast]
   );
 
   // Subscriptions actions
@@ -704,28 +433,26 @@ export const AdminProvider = ({ children }) => {
       }
 
       try {
-        if (apiConnected) {
-          const res = await superAdminApi.createSubscription({
-            ...data,
-            ownerId,
-          });
-          if (res.data?.data) {
-            setSubscriptions((prev) => [res.data.data, ...prev]);
-            if (Array.isArray(res.data.payments) && res.data.payments.length) {
-              setPayments((prev) => [...res.data.payments, ...prev]);
-            }
-            if (res.data.owner) {
-              setOwners((prev) =>
-                prev.map((item) => (item.id === ownerId ? res.data.owner : item))
-              );
-            }
-            addToast("Subscription added");
-            if (res.data.warning) addToast(res.data.warning, "error");
-            return true;
+        const res = await superAdminApi.createSubscription({
+          ...data,
+          ownerId,
+        });
+        if (res.data?.data) {
+          setSubscriptions((prev) => [res.data.data, ...prev]);
+          if (Array.isArray(res.data.payments) && res.data.payments.length) {
+            setPayments((prev) => [...res.data.payments, ...prev]);
           }
-          addToast("Failed to add subscription", "error");
-          return false;
+          if (res.data.owner) {
+            setOwners((prev) =>
+              prev.map((item) => (item.id === ownerId ? res.data.owner : item))
+            );
+          }
+          addToast("Subscription added");
+          if (res.data.warning) addToast(res.data.warning, "error");
+          return true;
         }
+        addToast("Failed to add subscription", "error");
+        return false;
       } catch (err) {
         addToast(
           err.response?.data?.message || "Failed to add subscription",
@@ -733,52 +460,8 @@ export const AdminProvider = ({ children }) => {
         );
         return false;
       }
-
-      const amount =
-        data.paymentMode === "Free" ? 0 : Number(template.amount);
-      const subscription = makeSubscriptionFromTemplate(
-        owner,
-        template,
-        true,
-        data.paymentMode,
-        amount
-      );
-      setSubscriptions((prev) => [subscription, ...prev]);
-      setOwners((prev) =>
-        prev.map((item) =>
-          item.id === ownerId
-            ? {
-                ...item,
-                planId: template.id,
-                planName: template.name,
-                monthlySpend:
-                  data.paymentMode === "Free" ? 0 : getMonthlySpend(template),
-              }
-            : item
-        )
-      );
-      const newPayments = makeSubscriptionPayments(
-        owner,
-        amount,
-        data.paymentMode,
-        data.partialPaidAmount,
-        data.method,
-        settings.gstRate
-      );
-      if (newPayments.length) {
-        setPayments((prev) => [...newPayments, ...prev]);
-      }
-      addToast("Subscription added");
-      return true;
     },
-    [
-      apiConnected,
-      owners,
-      subscriptionTemplates,
-      subscriptions,
-      settings.gstRate,
-      addToast,
-    ]
+    [owners, subscriptionTemplates, subscriptions, addToast]
   );
 
   const updateSubscription = useCallback(
@@ -805,35 +488,33 @@ export const AdminProvider = ({ children }) => {
         return false;
       }
       try {
-        if (apiConnected) {
-          const res = await superAdminApi.updateSubscription(id, patch);
-          if (res.data?.data) {
-            setSubscriptions((prev) =>
-              res.data.previousSubscription
-                ? [
-                    res.data.data,
-                    ...prev.map((s) =>
-                      s.id === id ? res.data.previousSubscription : s
-                    ),
-                  ]
-                : prev.map((s) => (s.id === id ? res.data.data : s))
+        const res = await superAdminApi.updateSubscription(id, patch);
+        if (res.data?.data) {
+          setSubscriptions((prev) =>
+            res.data.previousSubscription
+              ? [
+                  res.data.data,
+                  ...prev.map((s) =>
+                    s.id === id ? res.data.previousSubscription : s
+                  ),
+                ]
+              : prev.map((s) => (s.id === id ? res.data.data : s))
+          );
+          if (res.data.owner) {
+            setOwners((prev) =>
+              prev.map((owner) =>
+                owner.id === res.data.owner.id ? res.data.owner : owner
+              )
             );
-            if (res.data.owner) {
-              setOwners((prev) =>
-                prev.map((owner) =>
-                  owner.id === res.data.owner.id ? res.data.owner : owner
-                )
-              );
-            }
-            if (Array.isArray(res.data.payments) && res.data.payments.length) {
-              setPayments((prev) => [...res.data.payments, ...prev]);
-            }
-            addToast("Subscription updated");
-            return true;
           }
-          addToast("Failed to update subscription", "error");
-          return false;
+          if (Array.isArray(res.data.payments) && res.data.payments.length) {
+            setPayments((prev) => [...res.data.payments, ...prev]);
+          }
+          addToast("Subscription updated");
+          return true;
         }
+        addToast("Failed to update subscription", "error");
+        return false;
       } catch (err) {
         addToast(
           err.response?.data?.message || "Failed to update subscription",
@@ -841,102 +522,8 @@ export const AdminProvider = ({ children }) => {
         );
         return false;
       }
-
-      const selectedTemplateId = patch.templateId || patch.planId;
-      if (selectedTemplateId) {
-        const template = subscriptionTemplates.find(
-          (item) => item.id === selectedTemplateId
-        );
-        if (!template) {
-          addToast("Select a valid subscription plan", "error");
-          return false;
-        }
-        const owner = owners.find((item) => item.id === subscription.ownerId);
-        if (!owner) {
-          addToast("Owner not found for this subscription", "error");
-          return false;
-        }
-        const replacement = makeSubscriptionFromTemplate(
-          owner,
-          template,
-          patch.autoRenew ?? subscription.autoRenew,
-          patch.paymentMode,
-          patch.paymentMode === "Free" ? 0 : Number(template.amount)
-        );
-        setSubscriptions((prev) => [
-          replacement,
-          ...prev.map((item) =>
-            item.id === id ? { ...item, status: "Cancelled" } : item
-          ),
-        ]);
-        setOwners((prev) =>
-          prev.map((item) =>
-            item.id === subscription.ownerId
-              ? {
-                  ...item,
-                  planId: template.id,
-                  planName: template.name,
-                  monthlySpend:
-                    patch.paymentMode === "Free" ? 0 : getMonthlySpend(template),
-                }
-              : item
-          )
-        );
-        const newPayments = makeSubscriptionPayments(
-          owner,
-          replacement.amount,
-          patch.paymentMode,
-          patch.partialPaidAmount,
-          patch.method,
-          settings.gstRate
-        );
-        if (newPayments.length) {
-          setPayments((prev) => [...newPayments, ...prev]);
-        }
-        addToast("Subscription updated");
-        return true;
-      }
-
-      setSubscriptions((prev) =>
-        prev.map((s) => (s.id === id ? { ...s, ...patch } : s))
-      );
-      if (patch.planName) {
-        const template = subscriptionTemplates.find(
-          (item) => item.id === (patch.templateId || patch.planId)
-        );
-        setOwners((prev) =>
-          prev.map((owner) =>
-            owner.id === subscription.ownerId
-              ? {
-                  ...owner,
-                  planId: patch.planId || patch.templateId,
-                  planName: patch.planName,
-                  monthlySpend:
-                    patch.paymentMode === "Free"
-                      ? 0
-                      : template
-                        ? getMonthlySpend(template)
-                        : Number(patch.amount || 0),
-                }
-              : owner
-          )
-        );
-        const newPayments = makeSubscriptionPayments(
-          owners.find((owner) => owner.id === subscription.ownerId),
-          patch.paymentMode === "Free" ? 0 : Number(patch.amount || 0),
-          patch.paymentMode,
-          patch.partialPaidAmount,
-          patch.method,
-          settings.gstRate
-        );
-        if (newPayments.length) {
-          setPayments((prev) => [...newPayments, ...prev]);
-        }
-      }
-      addToast("Subscription updated");
-      return true;
     },
-    [apiConnected, subscriptions, subscriptionTemplates, owners, settings.gstRate, addToast]
+    [subscriptions, addToast]
   );
 
   const deleteSubscription = useCallback(
@@ -952,9 +539,10 @@ export const AdminProvider = ({ children }) => {
       }
 
       try {
-        if (apiConnected) {
-          await superAdminApi.deleteSubscription(id);
-        }
+        await superAdminApi.deleteSubscription(id);
+        setSubscriptions((prev) => prev.filter((item) => item.id !== id));
+        addToast("Pending subscription deleted", "info");
+        return true;
       } catch (err) {
         addToast(
           err.response?.data?.message || "Failed to delete subscription",
@@ -962,82 +550,54 @@ export const AdminProvider = ({ children }) => {
         );
         return false;
       }
-
-      setSubscriptions((prev) => prev.filter((item) => item.id !== id));
-      addToast("Pending subscription deleted", "info");
-      return true;
     },
-    [apiConnected, subscriptions, addToast]
+    [subscriptions, addToast]
   );
 
   // Payments actions
   const recordPayment = useCallback(
     async (data) => {
       try {
-        if (apiConnected) {
-          const res = await superAdminApi.createPayment(data);
-          if (res.data?.data) {
-            setPayments((prev) => [res.data.data, ...prev]);
-            addToast(`Payment ${res.data.data.invoiceNo} recorded`);
-            if (res.data.warning) addToast(res.data.warning, "error");
-            return res.data.data;
-          }
+        const res = await superAdminApi.createPayment(data);
+        if (res.data?.data) {
+          setPayments((prev) => [res.data.data, ...prev]);
+          addToast(`Payment ${res.data.data.invoiceNo} recorded`);
+          if (res.data.warning) addToast(res.data.warning, "error");
+          return res.data.data;
         }
+        return null;
       } catch (err) {
-        addToast(err.response?.data?.message || "Failed to record payment", "error");
+        addToast(
+          err.response?.data?.message || "Failed to record payment",
+          "error"
+        );
         return null;
       }
-
-      const owner = owners.find((o) => o.id === data.ownerId);
-      const amount = Number(data.amount) || 0;
-      const gstAmount = Math.round((amount * settings.gstRate) / 100);
-      const newPayment = {
-        id: `PAY-${Math.floor(9100 + Math.random() * 899)}`,
-        invoiceNo: `INV-2026-${Math.floor(100 + Math.random() * 899)}`,
-        ownerId: owner?.id || "OWN-101",
-        ownerName: owner?.name || data.ownerName || "Owner",
-        pgName: data.pgName || "Platform Billing",
-        type: data.type || "Subscription",
-        method: data.method || "Razorpay UPI",
-        amount,
-        gstAmount,
-        status: data.status || "Paid",
-        date: data.date || new Date().toISOString().slice(0, 10),
-      };
-      setPayments((prev) => [newPayment, ...prev]);
-      addToast(`Payment ${newPayment.invoiceNo} recorded`);
-      return newPayment;
     },
-    [apiConnected, owners, settings.gstRate, addToast]
+    [addToast]
   );
 
   const updatePaymentStatus = useCallback(
     async (id, status) => {
       try {
-        if (apiConnected) {
-          const res = await superAdminApi.updatePayment(id, { status });
-          if (res.data?.data) {
-            setPayments((prev) =>
-              prev.map((p) => (p.id === id ? res.data.data : p))
-            );
-            addToast(`Payment status updated to ${status}`);
-            return;
-          }
+        const res = await superAdminApi.updatePayment(id, { status });
+        if (res.data?.data) {
+          setPayments((prev) =>
+            prev.map((p) => (p.id === id ? res.data.data : p))
+          );
+          addToast(`Payment status updated to ${status}`);
+          return true;
         }
+        return false;
       } catch (err) {
         addToast(
           err.response?.data?.message || "Failed to update payment",
           "error"
         );
-        return;
+        return false;
       }
-
-      setPayments((prev) =>
-        prev.map((p) => (p.id === id ? { ...p, status } : p))
-      );
-      addToast(`Payment status updated to ${status}`);
     },
-    [apiConnected, addToast]
+    [addToast]
   );
 
   const updateMyProfile = useCallback(
@@ -1047,36 +607,29 @@ export const AdminProvider = ({ children }) => {
         return false;
       }
       try {
-        if (apiConnected) {
-          const res = await superAdminApi.updateMe(patch);
-          if (res.data?.data) {
-            setCurrentUser(res.data.data);
-            addToast("Profile updated in database");
-            return true;
-          }
-          addToast("Failed to update profile", "error");
-          return false;
+        const res = await superAdminApi.updateMe(patch);
+        if (res.data?.data) {
+          setCurrentUser(res.data.data);
+          addToast("Profile updated in database");
+          return true;
         }
+        addToast("Failed to update profile", "error");
+        return false;
       } catch (err) {
-        addToast(err.response?.data?.message || "Failed to update profile", "error");
+        addToast(
+          err.response?.data?.message || "Failed to update profile",
+          "error"
+        );
         return false;
       }
-
-      setCurrentUser((previous) => ({ ...previous, ...patch }));
-      addToast("Profile updated in offline demo");
-      return true;
     },
-    [apiConnected, currentUser, addToast]
+    [currentUser, addToast]
   );
 
   const changeMyPassword = useCallback(
     async (credentials) => {
       if (!currentUser) {
         addToast("Your profile could not be loaded", "error");
-        return false;
-      }
-      if (!apiConnected) {
-        addToast("Password changes require a Live DB connection", "error");
         return false;
       }
       try {
@@ -1088,93 +641,62 @@ export const AdminProvider = ({ children }) => {
         addToast(res.data?.message || "Failed to change password", "error");
         return false;
       } catch (err) {
-        addToast(err.response?.data?.message || "Failed to change password", "error");
+        addToast(
+          err.response?.data?.message || "Failed to change password",
+          "error"
+        );
         return false;
       }
     },
-    [apiConnected, currentUser, addToast]
+    [currentUser, addToast]
   );
 
   // Notifications
-  const markNotificationRead = useCallback(
-    async (id) => {
-      try {
-        if (apiConnected) {
-          await superAdminApi.markNotificationRead(id);
-        }
-      } catch {
-        // Optimistic update still applies
-      }
+  const markNotificationRead = useCallback(async (id) => {
+    try {
+      await superAdminApi.markNotificationRead(id);
       setNotifications((prev) =>
         prev.map((n) => (n.id === id ? { ...n, unread: false } : n))
       );
-    },
-    [apiConnected]
-  );
+    } catch {
+      // Keep notification state unchanged on failure
+    }
+  }, []);
 
   const markAllNotificationsRead = useCallback(async () => {
     try {
-      if (apiConnected) {
-        await superAdminApi.markAllNotificationsRead();
-      }
+      await superAdminApi.markAllNotificationsRead();
+      setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })));
+      addToast("All notifications marked as read", "info");
     } catch {
-      // Optimistic update still applies
+      addToast("Failed to update notifications", "error");
     }
-    setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })));
-    addToast("All notifications marked as read", "info");
-  }, [apiConnected, addToast]);
+  }, [addToast]);
 
   // Settings
   const saveSettings = useCallback(
     async (nextSettings) => {
       try {
-        if (apiConnected) {
-          const res = await superAdminApi.updateSettings(nextSettings);
-          if (res.data?.data) {
-            setSettings((prev) => ({ ...prev, ...res.data.data }));
-            addToast("Platform settings saved to database");
-            return;
-          }
+        const res = await superAdminApi.updateSettings(nextSettings);
+        if (res.data?.data) {
+          setSettings((prev) => ({ ...prev, ...res.data.data }));
+          addToast("Platform settings saved to database");
+          return true;
         }
+        return false;
       } catch (err) {
-        addToast(err.response?.data?.message || "Failed to save settings", "error");
-        return;
+        addToast(
+          err.response?.data?.message || "Failed to save settings",
+          "error"
+        );
+        return false;
       }
-
-      setSettings((prev) => ({ ...prev, ...nextSettings }));
-      addToast("Platform settings saved");
     },
-    [apiConnected, addToast]
+    [addToast]
   );
 
-  const resetDemoData = useCallback(async () => {
-    try {
-      if (apiConnected) {
-        const res = await superAdminApi.resetDemo();
-        if (res.data?.data) {
-          hydrateFromPayload(res.data.data);
-          addToast("Database demo records restored to defaults", "info");
-          return;
-        }
-      }
-    } catch (err) {
-      addToast(err.response?.data?.message || "Reset failed", "error");
-      return;
-    }
-
-    setOwners(initialOwners);
-    setPgs(initialPgs);
-    setPlans(initialPlans);
-    setSubscriptions(initialSubscriptions);
-    setSubscriptionTemplates([]);
-    setPayments(initialPayments);
-    setCurrentUser(initialStaff.find((member) => member.role === "Super Admin") || null);
-    setNotifications(initialNotifications);
-    setSettings(initialSettings);
-    addToast("Demo data restored to defaults", "info");
-  }, [apiConnected, hydrateFromPayload, addToast]);
-
   const value = {
+    authChecking,
     isAuthenticated,
     apiConnected,
     currentUser,
@@ -1207,7 +729,6 @@ export const AdminProvider = ({ children }) => {
     markAllNotificationsRead,
     settings,
     saveSettings,
-    resetDemoData,
     toasts,
     addToast,
     dismissToast,
